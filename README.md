@@ -1,0 +1,37 @@
+# 画小人打仗
+
+照着范例画火柴人，认出来就立刻上战场。先画 30 秒攒兵，再边打边画，推倒对方城堡就赢。支持手指、触控笔和鼠标，对手是 AI。
+
+## 运行
+
+```
+cd game
+python3 -m http.server
+```
+
+用浏览器打开 http://localhost:8000 。不需要服务器程序，也不需要编译。
+
+## 测试
+
+```
+node --test game/test/sim.test.js   # 战斗规则与平衡
+python3 game/test/page.py           # 在浏览器里实际玩一局，需要 playwright
+```
+
+## 目录
+
+- `game/`：游戏。`sim.js` 是战斗规则，`recognize.js` 和 `model.js` 是识别，`game.js` 是画面与操作。
+- `experiments/recognition/`：识别模型的训练代码，以及早期的识别测试网页（`site/`）。
+- `docs/`：需求、验收标准、方案、决策记录和当前状态。接手项目先读 `docs/STATUS.md`。
+
+## 重新训练识别模型
+
+需要 gcc、Python、PyTorch 和 NumPy。
+
+```
+cd experiments/recognition
+gcc -O3 gen.c -o gen -lm
+./gen 170000 11 tr.img tr.lab && ./gen 8000 99 te.img te.lab && ./gen 400 7 js.img js.lab js.json
+python3 train.py
+(printf 'const MODEL='; cat model.json; echo ';') > ../../game/model.js
+```

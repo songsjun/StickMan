@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<title>画小人识别测试</title>
+<meta name="claude:search" content="一块手绘画板，用来测试四种火柴人兵种（小兵、剑兵、盾兵、弓兵）能不能被自动认出来。用手指、触控笔或鼠标画，停笔后自动判定，认出的小人会走上画板下方的场地。正式测试一轮 30 个，结束后显示成绩并可复制。外观像蓝格练习本。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fdfefe,#141b33);--grid:light-dark(#d3e4f5,#243056);--ink:light-dark(#1b2f86,#dfe8ff);--red:light-dark(#d0271f,#ff8078);--fill:light-dark(#1b2f86,#dfe8ff);--on:light-dark(#fff,#141b33)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg) linear-gradient(var(--grid) 1px,transparent 1px) 0 0/24px 24px;background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);color:var(--ink);font:16px/1.5 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;overflow:hidden}
+h1,h2,#say,.eg b{font-family:"ZCOOL KuaiLe","PingFang SC",cursive;font-weight:400;margin:0;line-height:1.15}
+button{font:inherit;min-height:44px;padding:0 16px;border:2px solid var(--ink);border-radius:22px;background:var(--bg);color:var(--ink);cursor:pointer}
+button.go{background:var(--fill);color:var(--on)}button:focus-visible{outline:3px solid var(--red);outline-offset:2px}button:disabled{opacity:.35}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#app{height:100%;max-width:1240px;margin:auto;padding:10px 16px;display:grid;gap:8px;grid-template:"top" auto "egs" auto "say" auto "board" minmax(0,1fr) "field" 84px "btn" auto/minmax(0,1fr)}
+@media(min-width:820px){#app{padding:24px;gap:12px 28px;grid-template:"top board" auto "egs board" auto "say board" auto "btn board" 1fr "field field" 110px/300px minmax(0,1fr)}.egs{grid-template-columns:1fr 1fr!important}.eg svg{height:96px!important}h1{font-size:36px!important}#btn{align-content:start}}
+</style></head><body><main id="app">
+<style>#top{grid-area:top;display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}h1{font-size:26px}#num{font-variant-numeric:tabular-nums}</style>
+<div id="top"><h1>画小人识别测试</h1><span id="num">自由画</span></div>
+<style>.egs{grid-area:egs;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.eg{text-align:center;background:var(--bg);border:2px solid var(--grid);border-radius:12px;padding:4px 0}.eg svg{display:block;height:62px;width:100%;fill:none;stroke:var(--ink);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}.eg.on{border-color:var(--red)}.eg.on svg{stroke:var(--red)}.eg b{font-size:17px}</style>
+<div class="egs" id="egs">
+<div class="eg"><svg viewBox="0 0 90 80"><path d="M45 5c-9 0-13 6-12 12s6 11 13 10 12-6 11-13-6-9-12-9M45 27l1 25M27 40l18-5 19 4M30 75l16-23 15 23"/></svg><b>小兵</b></div>
+<div class="eg"><svg viewBox="0 0 90 80"><path d="M40 5c-9 0-13 6-12 12s6 11 13 10 12-6 11-13-6-9-12-9M40 27l1 25M22 40l18-5 21 3M25 75l16-23 15 23M59 43L75 6M55 32l13 6"/></svg><b>剑兵</b></div>
+<div class="eg"><svg viewBox="0 0 90 80"><path d="M36 5c-9 0-13 6-12 12s6 11 13 10 12-6 11-13-6-9-12-9M36 27l1 25M18 40l18-5 21 3M21 75l16-23 15 23M53 28q14 3 28-1q2 28-14 40q-15-12-14-39"/></svg><b>盾兵</b></div>
+<div class="eg"><svg viewBox="0 0 90 80"><path d="M34 5c-9 0-13 6-12 12s6 11 13 10 12-6 11-13-6-9-12-9M34 27l1 25M16 40l18-5 18 4M19 75l16-23 15 23M56 12q24 27 1 54M46 39h40M79 33l7 6-7 6"/></svg><b>弓兵</b></div>
+</div>
+<style>#say{grid-area:say;font-size:24px;min-height:56px;display:flex;flex-direction:column;justify-content:center}#say small{font:15px/1.4 system-ui,"PingFang SC",sans-serif;color:var(--red);min-height:21px}</style>
+<div id="say" aria-live="polite"><span id="ask">照着上面的样子，随便画一个</span><small id="fb">停笔 0.5 秒后自动判定，不用按按钮</small></div>
+<style>#board{grid-area:board;position:relative;border:3px solid var(--ink);border-radius:18px 14px 20px 12px;background:var(--bg);overflow:hidden}#pad{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#res{position:absolute;inset:0;overflow:auto;background:var(--bg);padding:16px}#res h2{font-size:26px}#res p{margin:8px 0}.r{display:grid;grid-template-columns:3em minmax(0,1fr) 3.6em;gap:10px;align-items:center;margin:8px 0}.r i{height:16px;border-radius:8px;border:2px solid var(--ink);overflow:hidden}.r i u{display:block;height:100%;background:var(--fill)}.r em{grid-column:2/4;font-style:normal;font-size:14px;color:var(--red)}#res textarea{width:100%;height:90px;font-size:16px;background:var(--bg);color:var(--ink)}#res .b{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}</style>
+<div id="board"><canvas id="pad" aria-label="画板"></canvas>
+<div id="res" hidden><h2 id="rt"></h2><div id="rows"></div><p id="more"></p><div class="b"><button class="go" id="cp1">复制成绩</button><button id="again">再测一轮</button><button id="free">回到自由画</button></div><p id="cpm" role="status"></p><textarea id="out" hidden readonly aria-label="成绩数据"></textarea></div></div>
+<style>#field{grid-area:field;width:100%;height:100%}#btn{grid-area:btn;display:flex;flex-wrap:wrap;gap:8px}</style>
+<canvas id="field" aria-label="认出的小人在这里行军"></canvas>
+<div id="btn"><button class="go" id="start">开始测试（30 个）</button><button id="cut" hidden disabled>我还没画完</button><button id="bad" hidden disabled>画错了</button><button id="quit" hidden>结束</button></div>
+</main>
+<script src="model.js"></script><script src="recognize.js"></script>
+<script>{
+const $ = i => document.getElementById(i), N = ['小兵', '剑兵', '盾兵', '弓兵', '没认出'], WAIT = 500, KEY = 'doodle-test-2';
+const pad = $('pad'), g = pad.getContext('2d'), field = $('field'), h = field.getContext('2d');
+const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+let strokes = [], cur = null, timer = 0, t0 = 0, up = 0, gap = 0, input = '', T = null, army = [];
+const ink = () => getComputedStyle(document.body).color;
+const save = () => { try { T ? localStorage.setItem(KEY, JSON.stringify(T)) : localStorage.removeItem(KEY); } catch {} };
+
+function fit(c, x) { const d = devicePixelRatio || 1; c.width = c.clientWidth * d; c.height = c.clientHeight * d; x.setTransform(d, 0, 0, d, 0, 0); }
+function trace(x, s) { x.beginPath(); x.moveTo(...s[0]); if (s.length < 2) x.lineTo(s[0][0] + .1, s[0][1]); for (const p of s) x.lineTo(...p); x.stroke(); }
+function redraw() { g.clearRect(0, 0, pad.clientWidth, pad.clientHeight); g.strokeStyle = ink(); g.lineWidth = 5; g.lineCap = g.lineJoin = 'round'; strokes.forEach(s => trace(g, s)); }
+const ro = new ResizeObserver(() => { fit(pad, g); fit(field, h); redraw(); }); ro.observe(pad); ro.observe(field);
+
+const at = e => { const r = pad.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+pad.onpointerdown = e => {
+  if (cur || e.button > 0) return; e.preventDefault(); clearTimeout(timer);
+  try { pad.setPointerCapture(e.pointerId); } catch {}
+  const now = performance.now(); if (!strokes.length) { t0 = now; gap = 0; } else gap = Math.max(gap, now - up);
+  input = { touch: '手指', pen: '触控笔', mouse: '鼠标' }[e.pointerType] || '其他';
+  cur = [at(e)]; cur.id = e.pointerId; strokes.push(cur); redraw();
+};
+pad.onpointermove = e => {
+  if (!cur || e.pointerId !== cur.id) return;
+  const ev = e.getCoalescedEvents?.() || []; for (const q of ev.length ? ev : [e]) cur.push(at(q));
+  redraw();
+};
+pad.onpointerup = pad.onpointercancel = e => { if (!cur || e.pointerId !== cur.id) return; cur = null; up = performance.now(); timer = setTimeout(judge, WAIT); };
+for (const t of ['touchstart', 'touchmove']) pad.addEventListener(t, e => e.preventDefault(), { passive: false });
+
+function judge() {
+  const s = strokes.map(x => x.slice()); strokes = []; redraw();
+  const r = recognize(s);
+  if (r.type < 4) enlist(s);
+  if (!T) { $('fb').textContent = r.type < 4 ? `认出来了：${N[r.type]}` : '没认出来，再画一个'; return; }
+  const t = T.q[T.done.length];
+  T.done.push({ t, p: r.type, c: +r.conf.toFixed(2), ms: Math.round(up - t0), gap: Math.round(gap), by: input, s: pack(s) });
+  const said = r.type < 4 ? `认成${N[r.type]}` : '没认出来';
+  $('fb').textContent = t === 4 ? (r.type === 4 ? '✓ 没有出兵' : `✗ ${said}了`) : r.type === t ? `✓ ${N[t]}` : `✗ ${said}`;
+  $('cut').disabled = $('bad').disabled = false; save(); show();
+}
+// 归一到 0~99 的整数，去掉挨得太近的点
+function pack(ss) {
+  const a = ss.flat(), x = Math.min(...a.map(p => p[0])), y = Math.min(...a.map(p => p[1])), k = 99 / Math.max(1, ...a.map(p => Math.max(p[0] - x, p[1] - y)));
+  return ss.map(s => { const o = []; s.forEach((p, i) => { const q = [Math.round((p[0] - x) * k), Math.round((p[1] - y) * k)], l = o[o.length - 1]; if (!l || Math.hypot(q[0] - l[0], q[1] - l[1]) >= (i === s.length - 1 ? 1 : 3)) o.push(q); }); return o.flat().join(' '); }).join('|');
+}
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function begin(counts = [4, 4, 8, 8, 6]) { const of = t => Array(counts[t]).fill(t); T = { q: shuffle([0, 1, 2, 3, 4].flatMap(of)), done: [], cuts: 0 }; $('fb').textContent = '用平时玩游戏的速度画'; $('cut').disabled = $('bad').disabled = true; save(); show(); }
+function show() {
+  const on = !!T, end = on && (T.end || T.done.length >= T.q.length), t = on && !end ? T.q[T.done.length] : -1;
+  [...$('egs').children].forEach((e, i) => e.classList.toggle('on', i === t));
+  $('start').hidden = on; $('cut').hidden = $('bad').hidden = $('quit').hidden = !on || end; $('res').hidden = !end;
+  $('num').textContent = !on ? '自由画' : end ? '本轮结束' : `第 ${T.done.length + 1} 个，共 ${T.q.length} 个`;
+  $('ask').textContent = !on ? '照着范例，随便画一个' : end ? '成绩出来了' : t < 4 ? `画一个${N[t]}` : '画点别的，只要不是小人';
+  if (end) result();
+}
+function stats() {
+  const by = [...new Set(T.done.map(d => d.by))].join('、');
+  const rows = [0, 1, 2, 3, 4].map(t => { const d = T.done.filter(x => x.t === t), m = {}; d.forEach(x => { if (x.p !== t) m[N[x.p]] = (m[N[x.p]] || 0) + 1; }); return { t, n: d.length, ok: d.filter(x => x.p === t).length, m, ms: d.length ? d.reduce((a, x) => a + x.ms, 0) / d.length / 1000 : 0 }; }).filter(r => r.n);
+  return { by, rows, cuts: T.cuts, gap: Math.max(0, ...T.done.map(d => d.gap)) / 1000 };
+}
+function result() {
+  const s = stats(), k = s.rows.filter(r => r.t < 4), n = k.reduce((a, r) => a + r.n, 0), ok = k.reduce((a, r) => a + r.ok, 0);
+  $('rt').textContent = `四种兵画了 ${n} 个，认对 ${ok} 个`;
+  $('rows').innerHTML = s.rows.map(r => `<div class="r"><span>${r.t < 4 ? N[r.t] : '乱画'}</span><i><u style="width:${r.n ? r.ok / r.n * 100 : 0}%"></u></i><b>${r.ok} / ${r.n}</b>${Object.keys(r.m).length ? `<em>${Object.entries(r.m).map(([a, b]) => (a === '没认出' ? a : '认成' + a) + ' ' + b + ' 个').join('，')}</em>` : ''}</div>`).join('');
+  $('more').textContent = `${s.by ? '用' + s.by + '画。' : ''}平均画一个：${k.map(r => N[r.t] + ' ' + r.ms.toFixed(1) + ' 秒').join('，')}。没画完就被判定 ${s.cuts} 次，两笔之间最长停顿 ${s.gap.toFixed(2)} 秒。`;
+}
+const text = () => { const s = stats(); return `画小人识别测试\n${$('rt').textContent}\n` + s.rows.map(r => `${r.t < 4 ? N[r.t] : '乱画'} ${r.ok}/${r.n} ${Object.entries(r.m).map(e => e.join('')).join(' ')}`).join('\n') + '\n' + $('more').textContent; };
+async function copy(s) { try { await navigator.clipboard.writeText(s); $('cpm').textContent = '已复制，回到对话里粘贴给 Claude'; } catch { $('out').hidden = false; $('out').value = s; $('out').select(); $('cpm').textContent = '没能自动复制，请长按下面的文字全选复制'; } }
+$('cp1').onclick = () => copy(text() + (T.done.some(d => d.p !== d.t) ? '\n认错的画：' + JSON.stringify(T.done.filter(d => d.p !== d.t).map(d => [d.t, d.p, d.c, d.s])) : ''));
+$('start').onclick = $('again').onclick = () => { $('cpm').textContent = ''; $('out').hidden = true; begin(); };
+$('free').onclick = () => { T = null; $('fb').textContent = '停笔 0.5 秒后自动判定'; save(); show(); };
+$('quit').onclick = () => { clearTimeout(timer); strokes = []; redraw(); T.end = 1; save(); show(); };
+const undo = m => { T.done.pop(); $('cut').disabled = $('bad').disabled = true; $('fb').textContent = m; save(); show(); };
+$('cut').onclick = () => { T.cuts++; clearTimeout(timer); strokes = []; redraw(); undo('记下了，这个重画一遍'); };
+$('bad').onclick = () => undo('不算，这个重画一遍');
+
+// 认出的小人走上场地
+function enlist(ss) {
+  const a = ss.flat(), xs = a.map(p => p[0]), ys = a.map(p => p[1]), x = Math.min(...xs), y = Math.max(...ys), k = 1 / Math.max(1, y - Math.min(...ys), (Math.max(...xs) - x) * .8);
+  army.push({ s: ss.map(s => s.map(p => [(p[0] - x) * k, (p[1] - y) * k])), x: calm ? 10 + army.length % 8 * 60 : -10, v: 28 + Math.random() * 14, f: Math.random() * 6 }); if (army.length > 40) army.shift();
+}
+let last = 0;
+function march(t) {
+  const dt = Math.min(.05, (t - last) / 1000), W = field.clientWidth, H = field.clientHeight, size = H * .74; last = t;
+  h.clearRect(0, 0, W, H); h.strokeStyle = ink(); h.lineCap = h.lineJoin = 'round'; h.lineWidth = 2; h.beginPath(); h.moveTo(0, H - 4); h.lineTo(W, H - 4); h.stroke();
+  army = army.filter(m => m.x < W + 20);
+  for (const m of army) { if (!calm) m.x += m.v * dt; const w = calm ? 0 : Math.sin(t / 110 + m.f); h.save(); h.translate(m.x, H - 5 - Math.abs(w) * 5); h.rotate(w * .07); m.s.forEach(s => trace(h, s.map(p => [p[0] * size, p[1] * size]))); h.restore(); }
+  requestAnimationFrame(march);
+}
+requestAnimationFrame(march);
+try { T = JSON.parse(localStorage.getItem(KEY)); } catch {}
+if (T) $('fb').textContent = '接着上次的进度';
+show();
+}</script></body></html>

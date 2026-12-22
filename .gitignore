@@ -1,0 +1,11 @@
+__pycache__/
+node_modules/
+.DS_Store
+# 训练时生成的数据，可用 gen.c 重新生成
+experiments/recognition/gen
+experiments/recognition/*.img
+experiments/recognition/*.lab
+experiments/recognition/*.ref
+experiments/recognition/*.log
+experiments/recognition/model.json
+experiments/recognition/*.png

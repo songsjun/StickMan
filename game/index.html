@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<title>画小人打仗</title>
+<meta name="claude:search" content="画火柴人打仗的小游戏：在画板上画出小兵、剑兵、盾兵或弓兵，认出来就立刻变成士兵走上战场，自动和电脑对手交战，先推倒对方城堡的一方获胜。手指、触控笔、鼠标都能画。外观像蓝格练习本上的蓝笔和红笔涂鸦。也叫涂鸦对战、火柴人攻城。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fdfefe,#141b33);--grid:light-dark(#d3e4f5,#243056);--ink:light-dark(#1b2f86,#dfe8ff);--red:light-dark(#d0271f,#ff8078);--on:light-dark(#fff,#141b33)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html,body{height:100%}
+body{margin:0;background:var(--bg);background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:24px 24px;color:var(--ink);font:16px/1.45 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+h1,h2,#clock,#say,.eg b{font-family:"ZCOOL KuaiLe","PingFang SC",cursive;font-weight:400;margin:0;line-height:1.15}
+button{font:inherit;min-height:44px;padding:0 18px;border:2px solid var(--ink);border-radius:22px 18px 24px 16px;background:var(--bg);color:var(--ink);cursor:pointer}
+button.go{background:var(--ink);color:var(--on)}button:focus-visible{outline:3px solid var(--red);outline-offset:2px}[hidden]{display:none!important}
+#app{height:100%;max-width:1240px;margin:auto;padding:8px 12px 12px;display:grid;gap:6px;grid-template:"hud" auto "field" minmax(150px,34%) "egs" auto "say" 28px "board" minmax(0,1fr)/minmax(0,1fr)}
+@media(min-width:820px){#app{padding:16px 24px 20px;gap:10px 20px;grid-template:"hud hud" auto "field field" minmax(180px,42%) "egs board" minmax(0,1fr) "say board" 34px/280px minmax(0,1fr)}.egs{grid-template-columns:1fr 1fr!important}.eg{display:flex;flex-direction:column;justify-content:center}.eg svg{height:auto!important;flex:1;max-height:100px}}
+@media(max-height:480px){#app{grid-template:"hud hud" auto "field field" 40% "egs board" minmax(0,1fr) "say board" 24px/220px minmax(0,1fr)}.eg svg{height:34px!important}.eg b{font-size:14px!important}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body><main id="app">
+<style>#hud{grid-area:hud;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:12px;align-items:center}#clock{font-size:24px;text-align:center;font-variant-numeric:tabular-nums;background:none;border:0;min-height:40px;padding:0 4px;color:var(--ink)}.hp{font-size:14px}.hp i{display:block;height:12px;border:2px solid;border-radius:7px 6px 8px 5px;overflow:hidden}.hp i u{display:block;height:100%;background:currentColor;transition:width .2s}.foe{color:var(--red);text-align:right}.foe u{margin-left:auto}</style>
+<div id="hud"><div class="hp">我方城堡 <span id="h0"></span><i><u id="b0"></u></i></div><button id="clock" aria-label="暂停">画小人打仗</button><div class="hp foe">对手城堡 <span id="h1"></span><i><u id="b1"></u></i></div></div>
+<style>#field{grid-area:field;width:100%;height:100%;display:block}</style>
+<canvas id="field" aria-label="战场"></canvas>
+<style>.egs{grid-area:egs;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.eg{text-align:center;background:var(--bg);border:2px solid var(--grid);border-radius:12px;padding:2px 0}.eg svg{display:block;height:50px;width:100%;fill:none;stroke:var(--ink);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}.eg b{font-size:16px}</style>
+<div class="egs" id="egs">
+<div class="eg"><svg viewBox="0 0 90 80"><path d="M45 5c-9 0-13 6-12 12s6 11 13 10 12-6 11-13-6-9-12-9M45 27l1 25M27 40l18-5 19 4M30 75l16-23 15 23"/></svg><b>小兵</b></div>
+<div class="eg"><svg viewBox="0 0 90 80"><path d="M40 5c-9 0-13 6-12 12s6 11 13 10 12-6 11-13-6-9-12-9M40 27l1 25M22 40l18-5 21 3M25 75l16-23 15 23M59 43L75 6M55 32l13 6"/></svg><b>剑兵</b></div>
+<div class="eg"><svg viewBox="0 0 90 80"><path d="M36 5c-9 0-13 6-12 12s6 11 13 10 12-6 11-13-6-9-12-9M36 27l1 25M18 40l18-5 21 3M21 75l16-23 15 23M53 28q14 3 28-1q2 28-14 40q-15-12-14-39"/></svg><b>盾兵</b></div>
+<div class="eg"><svg viewBox="0 0 90 80"><path d="M34 5c-9 0-13 6-12 12s6 11 13 10 12-6 11-13-6-9-12-9M34 27l1 25M16 40l18-5 18 4M19 75l16-23 15 23M56 12q24 27 1 54M46 39h40M79 33l7 6-7 6"/></svg><b>弓兵</b></div>
+</div>
+<style>#say{grid-area:say;font-size:20px;text-align:center;align-self:center;white-space:nowrap;overflow:hidden}#say.no{color:var(--red)}</style>
+<div id="say" aria-live="polite"></div>
+<style>#board{grid-area:board;position:relative;border:3px solid var(--ink);border-radius:18px 14px 20px 12px;background:var(--bg);overflow:hidden}#pad{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair;-webkit-touch-callout:none}
+.over{position:absolute;inset:0;overflow:auto;background:var(--bg);padding:14px 18px;display:flex;flex-direction:column;text-align:center}.over>div{margin:auto}.over h1{font-size:34px}.over h2{font-size:40px}.over p{margin:8px 0 14px}.b{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}</style>
+<div id="board"><canvas id="pad" aria-label="画板"></canvas>
+<div class="over" id="menu"><div><h1>画小人打仗</h1><p>照着范例画，认出来就上战场。先画 30 秒攒兵，再边打边画，推倒对方城堡就赢。</p><div class="b" id="lv"><button data-l="0">简单</button><button class="go" data-l="1">普通</button><button data-l="2">困难</button></div></div></div>
+<div class="over" id="stop" hidden><div><h2>已暂停</h2><p></p><div class="b"><button class="go" id="goon">继续</button><button id="exit">退出这局</button></div></div></div>
+<div class="over" id="end" hidden><div><h2 id="et"></h2><p id="ep"></p><div class="b"><button class="go" id="again">再来一局</button><button id="home">换难度</button></div></div></div>
+</div></main>
+<script src="model.js"></script><script src="recognize.js"></script><script src="sim.js"></script><script src="game.js"></script></body></html>

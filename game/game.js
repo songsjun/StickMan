@@ -3,7 +3,7 @@ const $ = i => document.getElementById(i), WAIT = 500; // 停笔 0.5 秒算画�
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const pad = $('pad'), g = pad.getContext('2d'), field = $('field'), f = field.getContext('2d');
 let battle, ais = [], mode = 'menu', level = 1, looks = new Map(), ghosts = [], fx = [], seen = 0, drawn = [0, 0, 0, 0], last = 0, owed = 0, shake = 0;
-let W = 0, H = 0, size = 40, edge = 40, fort = 60, paper = '', colors = ['', ''];
+let shown = '', W = 0, H = 0, size = 40, edge = 40, fort = 60, paper = '', colors = ['', ''];
 
 // ---------- 画板 ----------
 let strokes = [], cur = null, timer = 0;
@@ -24,11 +24,28 @@ function judge() {
   if (mode !== 'play' || !strokes.length) return;
   const s = strokes; strokes = []; redraw();
   const r = recognize(s);
-  if (r.type > 3) return say('没认出来，再画一个', true);
+  if (r.type > 3) return say('miss', {}, true);
   enlist(battle.spawn(0, r.type), s); drawn[r.type]++;
-  say(UNITS[r.type].name + (battle.phase === 'muster' ? '集合！' : '出战！'));
+  say(battle.phase === 'muster' ? 'ready' : 'charge', { u: r.type });
 }
-function say(t, no) { $('say').textContent = t; $('say').classList.toggle('no', !!no); }
+let said = ['', {}];
+function say(key, v = {}, no) { said = [key, v]; $('say').textContent = key && tr(key, 'u' in v ? { u: TEXT[lang].units[v.u] } : v); $('say').classList.toggle('no', !!no); }
+
+// ---------- 语言 ----------
+let lang = 'zh', hand = 'cursive';
+const tr = (key, v = {}) => TEXT[lang][key].replace(/\{(\w+)\}/g, (_, k) => v[k]);
+function speak(code) {
+  lang = code; const T = TEXT[code], font = fontOf(code); document.documentElement.lang = code; document.title = T.title;
+  for (const e of document.querySelectorAll('[data-t]')) e.textContent = T[e.dataset.t];
+  for (const e of document.querySelectorAll('[data-a]')) e.setAttribute('aria-label', T[e.dataset.a]);
+  document.querySelectorAll('.eg b').forEach((e, i) => e.textContent = T.units[i]); document.querySelectorAll('[data-l]').forEach((e, i) => e.textContent = T.levels[i]);
+  $('lang').value = code;
+  hand = `"${font}","PingFang SC","Microsoft YaHei",cursive`; document.documentElement.style.setProperty('--hand', hand);
+  if (!document.querySelector(`link[data-f="${code}"]`)) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.dataset.f = code; l.href = `https://fonts.googleapis.com/css2?family=${font.replaceAll(' ', '+')}&display=swap`; document.head.append(l); }
+  shown = ''; say(...said);
+}
+$('lang').append(...Object.entries(TEXT).map(([c, t]) => { const o = new Option(t.name, c); o.lang = c; return o; }));
+$('lang').onchange = () => { speak($('lang').value); try { localStorage.setItem('lang', lang); } catch {} };
 
 // ---------- 小人的样子 ----------
 // 把笔画缩到统一身高，画进一张小图，之后每帧只贴图
@@ -100,7 +117,7 @@ function paint(now) {
   for (const e of fx) {
     const t = (now - e.at) / e.ms; if (t < 0 || t >= 1) continue; f.strokeStyle = colors[e.side]; f.lineWidth = 2.2;
     if (e.kind === 'arrow') arrow(e.x + (e.tx - e.x) * t, e.y + (e.ty - e.y) * t - Math.sin(t * 3.14) * size * .5, Math.sign(e.tx - e.x) || 1, (t - .5) * .9);
-    else { const r = (e.kind === 'boom' ? size * 1.1 : size * .22) * (.5 + t * .5), n = e.kind === 'boom' ? 12 : 5; f.globalAlpha = 1 - t * t; f.beginPath(); for (let i = 0; i <= n * 2; i++) { const a = i * Math.PI / n, q = i % 2 ? r : r * .55; f.lineTo(e.tx + Math.cos(a) * q, e.ty + Math.sin(a) * q * .85); } f.stroke(); if (e.kind === 'boom') { f.fillStyle = colors[e.side]; f.font = `${size * .6}px "ZCOOL KuaiLe","PingFang SC",sans-serif`; f.textAlign = 'center'; f.fillText('砰！', e.tx, e.ty - size * .9 * t - size * .3); } f.globalAlpha = 1; }
+    else { const r = (e.kind === 'boom' ? size * 1.1 : size * .22) * (.5 + t * .5), n = e.kind === 'boom' ? 12 : 5; f.globalAlpha = 1 - t * t; f.beginPath(); for (let i = 0; i <= n * 2; i++) { const a = i * Math.PI / n, q = i % 2 ? r : r * .55; f.lineTo(e.tx + Math.cos(a) * q, e.ty + Math.sin(a) * q * .85); } f.stroke(); if (e.kind === 'boom') { f.fillStyle = colors[e.side]; f.font = `${size * .6}px ${hand}`; f.textAlign = 'center'; f.fillText(tr('boom'), e.tx, e.ty - size * .9 * t - size * .3); } f.globalAlpha = 1; }
   }
   fx = fx.filter(e => now - e.at < e.ms);
 }
@@ -123,11 +140,11 @@ function react(now) {
     if (e.crit && e.to) fx.push({ kind: 'boom', at: now + (far ? 240 : 0), ms: 700, tx, ty, side: e.side }); else if (fx.length < 60) fx.push({ kind: 'hit', at: now + (far ? 240 : 60), ms: 200, tx, ty, side: e.side });
   }
 }
-let shown = '';
 function hud() {
   const t = battle.t, left = Math.ceil(battle.phase === 'muster' ? RULE.muster - t : RULE.muster + RULE.fight - t), [a, b] = battle.castle;
   const key = [mode, left, a, b].join(); if (key === shown) return; shown = key;
-  $('clock').textContent = mode === 'menu' ? '画小人打仗' : battle.phase === 'muster' ? `攒兵 ${left}` : `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+  $('lang').hidden = mode === 'play'; $('clock').hidden = mode !== 'play';
+  $('clock').textContent = battle.phase === 'muster' ? tr('muster', { n: left }) : `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
   [a, b].forEach((v, i) => { $('h' + i).textContent = Math.ceil(v); $('b' + i).style.width = v / battle.castleMax * 100 + '%'; });
 }
 
@@ -139,14 +156,13 @@ function demo() { // 菜单背后的演示：两边都是电脑
 }
 const flip = s => s.map(k => k.map(([x, y]) => [-x, y]));
 function show(id) { for (const i of ['menu', 'stop', 'end']) $(i).hidden = i !== id; }
-function start(l) { level = l; reset(); ais = [new AI(l, Math.random() * 2 ** 31 | 0)]; mode = 'play'; show(''); say('快画！先攒一队兵'); }
+function start(l) { level = l; reset(); ais = [new AI(l, Math.random() * 2 ** 31 | 0)]; mode = 'play'; show(''); say('begin'); }
 function pause() { if (mode !== 'play') return; mode = 'pause'; clearTimeout(timer); cur = null; show('stop'); }
 function resume() { mode = 'play'; show(''); if (strokes.length) timer = setTimeout(judge, WAIT); }
 function finish() {
   mode = 'end'; wipe(); const w = battle.winner, n = drawn.reduce((a, b) => a + b), [a, b] = battle.castle.map(Math.ceil);
-  $('et').textContent = w === 0 ? '你赢了！' : w === 1 ? '城堡被攻下了' : '平局';
-  if (w === 1 && a > 0) $('et').textContent = '你输了';
-  $('ep').textContent = `你画了 ${n} 个兵，对手画了 ${ais[0].count} 个。城堡剩余 ${a} 比 ${b}。`; say(''); show('end');
+  $('et').textContent = tr(w === 0 ? 'win' : w === -1 ? 'draw' : a > 0 ? 'lose' : 'fallen');
+  $('ep').textContent = tr('result', { n, m: ais[0].count, a, b }); say(''); show('end');
 }
 function frame(now) {
   const dt = Math.min(.1, (now - last) / 1000 || 0); last = now;
@@ -155,7 +171,7 @@ function frame(now) {
     while (owed >= RULE.dt && !battle.over) {
       owed -= RULE.dt; const was = battle.phase;
       for (const a of ais) { const u = a.step(battle); if (u) enlist(u, u.side ? doodle(u.type) : flip(doodle(u.type))); }
-      battle.step(); if (mode === 'play' && was === 'muster' && battle.phase === 'fight') say('开战！继续画，别停');
+      battle.step(); if (mode === 'play' && was === 'muster' && battle.phase === 'fight') say('fight');
     }
     react(now); if (battle.over) { owed = 0; if (mode === 'play') { hud(); finish(); } else if (!battle.done) { battle.done = 1; setTimeout(() => mode === 'menu' && demo(), 2500); } }
   }
@@ -164,5 +180,6 @@ function frame(now) {
 $('lv').onclick = e => { const l = e.target.dataset?.l; if (l !== undefined) start(+l); };
 $('goon').onclick = resume; $('exit').onclick = $('home').onclick = demo; $('again').onclick = () => start(level); $('clock').onclick = pause;
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
-resize(); const ro = new ResizeObserver(resize); ro.observe(pad); ro.observe(field);
+let saved = null; try { saved = localStorage.getItem('lang'); } catch {}
+speak(pick(navigator.languages, saved)); resize(); const ro = new ResizeObserver(resize); ro.observe(pad); ro.observe(field);
 demo(); requestAnimationFrame(frame);

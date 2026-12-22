@@ -11,7 +11,7 @@ def ok(n,c,x=''):
 with sync_playwright() as p:
   b=p.chromium.launch()
   def page(**k):
-    g=b.new_context(**k).new_page();g.er=[];g.net=[];g.on('pageerror',lambda e:g.er.append(str(e)));g.on('request',lambda r:g.net.append((r.method,r.url)));g.route('**/fonts.g*/**',lambda r:r.abort());g.goto(URL);return g
+    k.setdefault('locale','zh-CN');g=b.new_context(**k).new_page();g.er=[];g.net=[];g.on('pageerror',lambda e:g.er.append(str(e)));g.on('request',lambda r:g.net.append((r.method,r.url)));g.route('**/fonts.g*/**',lambda r:r.abort());g.goto(URL);return g
   g=page(viewport=dict(width=390,height=700),device_scale_factor=2)
   src=open(X+'real1.py').read().split('im=')[0];ns={};exec(src,ns)
   conv=lambda s:[[list(q) for q in zip(*[iter(map(int,k.split()))]*2)] for k in s.split('|')]
@@ -50,4 +50,18 @@ with sync_playwright() as p:
   for name,vw,vh,dark in(('5desk',1280,800,0),('6tablet',820,1100,1),('7land',740,380,0),('8small',360,600,0)):
     q=page(viewport=dict(width=vw,height=vh),color_scheme='dark' if dark else 'light');q.click('[data-l="2"]');[draw(q,pick[t][t+2]) for t in range(4)];q.evaluate('battle.tick=890');q.wait_for_timeout(6500)
     ov=q.evaluate('document.documentElement.scrollWidth>innerWidth||document.documentElement.scrollHeight>innerHeight');ok(f'E1 {vw}x{vh} 不超出屏幕、能出兵',not ov and sum(q.evaluate('drawn'))==4 and not q.er,q.evaluate('drawn'));q.screenshot(path=OUT+name+'.png')
+  # 多语言：自动选择、不超出屏幕、手动切换后记住
+  wide='''()=>[...document.querySelectorAll('button,.eg b,#say,h1,h2,.hp,#clock,select,.over p')].filter(e=>e.offsetParent&&(e.scrollWidth>e.clientWidth+1||e.getBoundingClientRect().right>innerWidth+1||e.getBoundingClientRect().left<-1)).map(e=>e.id+':'+e.textContent.slice(0,30))'''
+  for loc,want in (('zh-CN','zh'),('zh-TW','zh-Hant'),('en-CA','en'),('fr-CA','fr'),('es-MX','es'),('de-DE','de'),('pt-BR','pt'),('ja-JP','ja'),('ko-KR','ko'),('sw-KE','en')):
+    q=page(viewport=dict(width=360,height=600),locale=loc);q.wait_for_timeout(150);bad1=q.evaluate(wide);got=q.evaluate('document.documentElement.lang');fits=q.evaluate("(()=>{const m=document.getElementById('menu');return m.scrollHeight-m.clientHeight})()");seen=q.evaluate("(()=>{const m=document.getElementById('menu').getBoundingClientRect();return [...document.querySelectorAll('#lv button')].every(b=>b.getBoundingClientRect().bottom<=m.bottom)})()");q.screenshot(path=OUT+'L_'+want+'.png')
+    q.click('[data-l="1"]');over=[]
+    for k in ('begin','miss','fight'):q.evaluate('k=>say(k)',k);over+=q.evaluate(wide)
+    for u in range(4):
+      for k in ('ready','charge'):q.evaluate('([k,u])=>say(k,{u})',[k,u]);over+=q.evaluate(wide)
+    q.evaluate('pause()');over+=q.evaluate(wide);q.evaluate("mode='play';battle.winner=1;battle.castle=[0,300];finish()");over+=q.evaluate(wide)
+    ok(f'F1 {loc} 自动选 {want}，文字不超出，难度按钮不用滚动就看得到',got==want and seen and not bad1 and not over and not q.er,(got,bad1,over[:3],q.er,'菜单需滚动 %d'%fits if fits>0 else ''))
+  q=page(viewport=dict(width=390,height=700));q.select_option('#lang','es');q.wait_for_timeout(100);a=q.inner_text('#menu h1');q.reload();q.wait_for_timeout(200)
+  ok('F2 手动切换立即生效，刷新后仍记住',a=='Guerra de monigotes' and q.inner_text('#menu h1')==a and q.title()==a,a)
+  q.click('[data-l="0"]');draw(q,pick[1][2]);n=q.evaluate('battle.units.length');q.click('#clock');q.select_option('#lang','fr');q.click('#goon');q.wait_for_timeout(150)
+  ok('F3 对战中切换，战局不丢',q.evaluate('battle.units.length')>=n and n>=1 and 'Épée' in q.inner_text('#say') and 'Dessine' in q.inner_text('#clock'),q.inner_text('#say'))
 print('失败：',bad or '无')

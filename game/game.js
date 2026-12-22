@@ -163,12 +163,12 @@ function show(id) { for (const i of ['menu', 'stop', 'end']) $(i).hidden = i !==
 function start(l) { level = l; reset(); ais = [new AI(l, Math.random() * 2 ** 31 | 0)]; mode = 'play'; show(''); say('begin'); }
 function pause() { if (mode !== 'play') return; mode = 'pause'; clearTimeout(timer); cur = null; show('stop'); }
 function resume() { mode = 'play'; show(''); if (strokes.length) timer = setTimeout(judge, WAIT); }
-// 赢的那一刻：全场定格，跟着「啪」的一声城堡炸开，欢呼过后再显示成绩
+// 赢的那一刻：全场定格，跟着最重的那一声城堡炸开，欢呼过后再显示成绩
 function win() {
   mode = 'won'; wipe(); say(''); wonAt = performance.now(); Sound.play('win'); const id = battle;
   setTimeout(() => { if (mode !== 'won' || battle !== id) return; if (!calm) shake = 3; try { if (!Sound.muted) navigator.vibrate?.([35, 25, 70]); } catch {}
     const x = W - edge * .5, y = H * .6; for (let i = 0; i < (calm ? 0 : 90); i++) { const a = Math.random() * 6.28, v = (.3 + Math.random()) * H * 2.2; bits.push({ x, y, vx: Math.cos(a) * v - H * .7, vy: Math.sin(a) * v * .8 - H * 1.1, a, s: 4 + Math.random() * size * .28, w: (Math.random() - .5) * 14, c: i % 3 ? 1 : 0 }); } }, HIT * 1000);
-  setTimeout(() => { if (mode === 'won' && battle === id) finish(); }, 2100);
+  setTimeout(() => { if (mode === 'won' && battle === id) finish(); }, 2400);
 }
 function burst(now) { // 纸屑和碎片，加上从击中点散开的一圈
   const t = (now - wonAt) / 1000 - HIT; if (!wonAt || t < 0 || t > 3) return; const x = W - edge * .5, y = H * .6;

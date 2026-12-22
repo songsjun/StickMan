@@ -3,7 +3,7 @@ const $ = i => document.getElementById(i), WAIT = 500; // 停笔 0.5 秒算画�
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const pad = $('pad'), g = pad.getContext('2d'), field = $('field'), f = field.getContext('2d');
 let battle, ais = [], mode = 'menu', level = 1, looks = new Map(), ghosts = [], fx = [], seen = 0, drawn = [0, 0, 0, 0], last = 0, owed = 0, shake = 0;
-let shown = '', W = 0, H = 0, size = 40, edge = 40, fort = 60, paper = '', colors = ['', ''];
+let wonAt = 0, bits = [], shown = '', W = 0, H = 0, size = 40, edge = 40, fort = 60, paper = '', colors = ['', ''];
 
 // ---------- 画板 ----------
 let strokes = [], cur = null, timer = 0;
@@ -24,7 +24,8 @@ function judge() {
   if (mode !== 'play' || !strokes.length) return;
   const s = strokes; strokes = []; redraw();
   const r = recognize(s);
-  if (r.type > 3) return say('miss', {}, true);
+  if (r.type > 3) { Sound.play('miss'); return say('miss', {}, true); }
+  Sound.play('r' + r.type);
   enlist(battle.spawn(0, r.type), s); drawn[r.type]++;
   say(battle.phase === 'muster' ? 'ready' : 'charge', { u: r.type });
 }
@@ -42,7 +43,7 @@ function speak(code) {
   $('lang').value = code;
   hand = `"${font}","PingFang SC","Microsoft YaHei",cursive`; document.documentElement.style.setProperty('--hand', hand);
   if (!document.querySelector(`link[data-f="${code}"]`)) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.dataset.f = code; l.href = `https://fonts.googleapis.com/css2?family=${font.replaceAll(' ', '+')}&display=swap`; document.head.append(l); }
-  shown = ''; say(...said);
+  shown = ''; Sound.lang = code; Sound.prepare(['charge', 'win']); say(...said);
 }
 $('lang').append(...Object.entries(TEXT).map(([c, t]) => { const o = new Option(t.name, c); o.lang = c; return o; }));
 $('lang').onchange = () => { speak($('lang').value); try { localStorage.setItem('lang', lang); } catch {} };
@@ -81,7 +82,7 @@ function resize() {
 const wob = (a, b) => Math.sin(a * 12.9898 + b * 78.233) * 1.3;
 function pen(pts, s) { trace(f, pts.map(([x, y], i) => [x + wob(i, s), y + wob(s, i)])); }
 function castle(side) {
-  const hp = battle.castle[side] / battle.castleMax, s = fort, w = s * .62, y = H * .86, dir = side ? -1 : 1, bx = side ? W - 3 : 3;
+  const hold = side && wonAt && performance.now() < wonAt + HIT * 1000, hp = hold ? Math.max(.1, battle.castle[1] / battle.castleMax) : battle.castle[side] / battle.castleMax, s = fort, w = s * .62, y = H * .86, dir = side ? -1 : 1, bx = side ? W - 3 : 3;
   f.save(); f.translate(bx + (shake && !calm ? wob(shake, side) * shake * 3 : 0), y); f.scale(dir, 1); f.strokeStyle = colors[side]; f.lineWidth = 2.4;
   if (hp <= 0) { f.translate(0, 0); pen([[0, 0], [w * .2, -s * .2], [w * .4, -s * .08], [w * .6, -s * .26], [w * .8, -s * .06], [w * 1.1, 0]], 3); pen([[w * .1, 0], [w * .3, -s * .1], [w * .5, 0]], 4); f.restore(); return; }
   const t = -s * .8, n = w / 5; pen([[0, 0], [0, t], [n, t], [n, t + n], [2 * n, t + n], [2 * n, t], [3 * n, t], [3 * n, t + n], [4 * n, t + n], [4 * n, t], [w, t], [w, 0]], 1);
@@ -100,7 +101,7 @@ function paint(now) {
   pen(Array.from({ length: 13 }, (_, i) => [i * W / 12, H - 4]), 11);
   castle(0); castle(1);
   const live = new Map(battle.units.map(u => [u.id, u]));
-  for (const [id, v] of looks) if (!live.has(id)) { v.dead = now; ghosts.push(v); looks.delete(id); }
+  for (const [id, v] of looks) if (!live.has(id)) { v.dead = now; ghosts.push(v); looks.delete(id); if (mode === 'play') Sound.play('fall'); }
   for (const v of ghosts) { // 阵亡：被对方的笔划掉
     const t = (now - v.dead) / 900, y = ground(v.lane), x = px(v.x); if (t >= 1) continue;
     put(v, x, y, calm ? 0 : (v.side ? 1 : -1) * Math.min(1, t * 4) * .5, 1 - t); f.globalAlpha = 1 - t; f.strokeStyle = colors[1 - v.side]; f.lineWidth = 2.5; f.beginPath(); const s = size * .32, m = y - size * .5; f.moveTo(x - s, m - s); f.lineTo(x + s, m + s); f.moveTo(x + s, m - s); f.lineTo(x - s, m + s); f.stroke(); f.globalAlpha = 1;
@@ -110,7 +111,7 @@ function paint(now) {
   spread(row, unit);
   for (const [u, v] of row) {
     const go = battle.phase === 'fight' && !u.busy; v.x += (u.x + v.off - v.x) * .2;
-    const w = calm || !go ? 0 : Math.sin(now / 95 + v.f), pop = calm ? 0 : Math.max(0, 1 - (now - v.born) / 300), hit = Math.max(0, 1 - (now - v.hit) / 180), dir = u.side ? -1 : 1, y = ground(v.lane) - Math.abs(w) * size * .07 - Math.sin(pop * 3.14) * size * .4, x = px(v.x) + (calm ? 0 : hit * dir * size * .14);
+    const joy = wonAt && now > wonAt + HIT * 1000 && u.side === 0, w = calm || !(go || joy) ? 0 : Math.sin(now / 95 + v.f) * (joy ? 2.6 : 1), pop = calm ? 0 : Math.max(0, 1 - (now - v.born) / 300), hit = Math.max(0, 1 - (now - v.hit) / 180), dir = u.side ? -1 : 1, y = ground(v.lane) - Math.abs(w) * size * .07 - Math.sin(pop * 3.14) * size * .4, x = px(v.x) + (calm ? 0 : hit * dir * size * .14);
     put(v, x, y, w * .07 + (calm ? 0 : hit * dir * .22), 1);
     if (u.hp < v.max) { f.strokeStyle = colors[u.side]; f.lineWidth = 2; f.beginPath(); f.moveTo(x - size * .25, y - v.h - 3); f.lineTo(x - size * .25 + size * .5 * u.hp / v.max, y - v.h - 3); f.stroke(); }
   }
@@ -119,7 +120,7 @@ function paint(now) {
     if (e.kind === 'arrow') arrow(e.x + (e.tx - e.x) * t, e.y + (e.ty - e.y) * t - Math.sin(t * 3.14) * size * .5, Math.sign(e.tx - e.x) || 1, (t - .5) * .9);
     else { const r = (e.kind === 'boom' ? size * 1.1 : size * .22) * (.5 + t * .5), n = e.kind === 'boom' ? 12 : 5; f.globalAlpha = 1 - t * t; f.beginPath(); for (let i = 0; i <= n * 2; i++) { const a = i * Math.PI / n, q = i % 2 ? r : r * .55; f.lineTo(e.tx + Math.cos(a) * q, e.ty + Math.sin(a) * q * .85); } f.stroke(); if (e.kind === 'boom') { f.fillStyle = colors[e.side]; f.font = `${size * .6}px ${hand}`; f.textAlign = 'center'; f.fillText(tr('boom'), e.tx, e.ty - size * .9 * t - size * .3); } f.globalAlpha = 1; }
   }
-  fx = fx.filter(e => now - e.at < e.ms);
+  fx = fx.filter(e => now - e.at < e.ms); burst(now);
 }
 // 只影响画面：同一方站得太近的小人，后来的往自家方向让一让
 function spread(row, unit) {
@@ -136,20 +137,23 @@ function react(now) {
   for (; seen < battle.log.length; seen++) {
     const e = battle.log[seen], a = looks.get(e.from), b = looks.get(e.to), ty = b ? ground(b.lane) - size * .5 : H * .62, y = a ? ground(a.lane) - size * .55 : H * .4, tx = px(e.tx);
     if (a) a.hit = now; if (!e.to) shake = 1;
+    if (mode === 'play') Sound.play(e.crit && e.to ? 'boom' : !e.to ? 'wall' : e.type === 3 ? 'arrow' : e.type === 1 ? 'clang' : 'hit');
     const far = e.type === 3; if (far && fx.length < 60) fx.push({ kind: 'arrow', at: now, ms: 260, x: a ? px(a.x) : px(e.x), y, tx: b ? px(b.x) : tx, ty, side: e.side });
     if (e.crit && e.to) fx.push({ kind: 'boom', at: now + (far ? 240 : 0), ms: 700, tx, ty, side: e.side }); else if (fx.length < 60) fx.push({ kind: 'hit', at: now + (far ? 240 : 60), ms: 200, tx, ty, side: e.side });
   }
 }
+let ticked = 0;
 function hud() {
   const t = battle.t, left = Math.ceil(battle.phase === 'muster' ? RULE.muster - t : RULE.muster + RULE.fight - t), [a, b] = battle.castle;
   const key = [mode, left, a, b].join(); if (key === shown) return; shown = key;
-  $('lang').hidden = mode === 'play'; $('clock').hidden = mode !== 'play';
+  const busy = mode === 'play' || mode === 'won'; $('lang').hidden = busy; $('clock').hidden = !busy;
+  if (mode === 'play' && battle.phase === 'muster' && left <= 3 && left !== ticked) { ticked = left; Sound.play('tick'); }
   $('clock').textContent = battle.phase === 'muster' ? tr('muster', { n: left }) : `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
   [a, b].forEach((v, i) => { $('h' + i).textContent = Math.ceil(v); $('b' + i).style.width = v / battle.castleMax * 100 + '%'; });
 }
 
 // ---------- 一局的流程 ----------
-function reset() { battle = new Battle(Math.random() * 2 ** 31 | 0); looks.clear(); ghosts = []; fx = []; seen = 0; owed = 0; drawn = [0, 0, 0, 0]; wipe(); }
+function reset() { battle = new Battle(Math.random() * 2 ** 31 | 0); looks.clear(); ghosts = []; fx = []; seen = 0; owed = 0; drawn = [0, 0, 0, 0]; wonAt = 0; bits = []; Sound.fresh(); wipe(); }
 function demo() { // 菜单背后的演示：两边都是电脑
   reset(); mode = 'menu'; ais = [new AI(2, 5, 0), new AI(2, 8, 1)]; battle.tick = 600; say('');
   for (let i = 0; i < 12; i++) { const u = battle.spawn(i % 2, (i >> 1) % 4); enlist(u, i % 2 ? doodle(u.type) : flip(doodle(u.type))); } for (const a of ais) a.next = 24; battle.tick = 850; show('menu');
@@ -159,10 +163,22 @@ function show(id) { for (const i of ['menu', 'stop', 'end']) $(i).hidden = i !==
 function start(l) { level = l; reset(); ais = [new AI(l, Math.random() * 2 ** 31 | 0)]; mode = 'play'; show(''); say('begin'); }
 function pause() { if (mode !== 'play') return; mode = 'pause'; clearTimeout(timer); cur = null; show('stop'); }
 function resume() { mode = 'play'; show(''); if (strokes.length) timer = setTimeout(judge, WAIT); }
+// 赢的那一刻：全场定格，跟着「啪」的一声城堡炸开，欢呼过后再显示成绩
+function win() {
+  mode = 'won'; wipe(); say(''); wonAt = performance.now(); Sound.play('win'); const id = battle;
+  setTimeout(() => { if (mode !== 'won' || battle !== id) return; if (!calm) shake = 3; try { if (!Sound.muted) navigator.vibrate?.([35, 25, 70]); } catch {}
+    const x = W - edge * .5, y = H * .6; for (let i = 0; i < (calm ? 0 : 90); i++) { const a = Math.random() * 6.28, v = (.3 + Math.random()) * H * 2.2; bits.push({ x, y, vx: Math.cos(a) * v - H * .7, vy: Math.sin(a) * v * .8 - H * 1.1, a, s: 4 + Math.random() * size * .28, w: (Math.random() - .5) * 14, c: i % 3 ? 1 : 0 }); } }, HIT * 1000);
+  setTimeout(() => { if (mode === 'won' && battle === id) finish(); }, 2100);
+}
+function burst(now) { // 纸屑和碎片，加上从击中点散开的一圈
+  const t = (now - wonAt) / 1000 - HIT; if (!wonAt || t < 0 || t > 3) return; const x = W - edge * .5, y = H * .6;
+  if (!calm && t < .5) { f.strokeStyle = colors[0]; for (const k of [1, .7, .45]) { f.globalAlpha = Math.max(0, 1 - t * 2); f.lineWidth = 5 * k; f.beginPath(); for (let i = 0; i <= 28; i++) { const a = i * Math.PI / 14, q = H * 2.4 * Math.sqrt(t) * k * (i % 2 ? 1 : .8); f.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } f.stroke(); } }
+  f.globalAlpha = Math.min(1, 3 - t); f.lineWidth = 2.6; for (const b of bits) { const X = b.x + b.vx * t * .8, Y = b.y + b.vy * t + H * 1.3 * t * t, a = b.a + b.w * t; if (Y > H + 20) continue; f.strokeStyle = colors[b.c]; f.beginPath(); f.moveTo(X - Math.cos(a) * b.s, Y - Math.sin(a) * b.s); f.lineTo(X + Math.cos(a) * b.s, Y + Math.sin(a) * b.s); f.stroke(); } f.globalAlpha = 1;
+}
 function finish() {
   mode = 'end'; wipe(); const w = battle.winner, n = drawn.reduce((a, b) => a + b), [a, b] = battle.castle.map(Math.ceil);
   $('et').textContent = tr(w === 0 ? 'win' : w === -1 ? 'draw' : a > 0 ? 'lose' : 'fallen');
-  $('ep').textContent = tr('result', { n, m: ais[0].count, a, b }); say(''); show('end');
+  $('ep').textContent = tr('result', { n, m: ais[0].count, a, b }); say(''); show('end'); if (w !== 0) Sound.play(w === 1 ? 'lose' : 'draw');
 }
 function frame(now) {
   const dt = Math.min(.1, (now - last) / 1000 || 0); last = now;
@@ -171,15 +187,20 @@ function frame(now) {
     while (owed >= RULE.dt && !battle.over) {
       owed -= RULE.dt; const was = battle.phase;
       for (const a of ais) { const u = a.step(battle); if (u) enlist(u, u.side ? doodle(u.type) : flip(doodle(u.type))); }
-      battle.step(); if (mode === 'play' && was === 'muster' && battle.phase === 'fight') say('fight');
+      battle.step(); if (mode === 'play' && was === 'muster' && battle.phase === 'fight') { say('fight'); Sound.play('charge'); }
     }
-    react(now); if (battle.over) { owed = 0; if (mode === 'play') { hud(); finish(); } else if (!battle.done) { battle.done = 1; setTimeout(() => mode === 'menu' && demo(), 2500); } }
+    react(now); if (battle.over) { owed = 0; if (mode === 'play') { hud(); battle.winner === 0 ? win() : finish(); } else if (!battle.done) { battle.done = 1; setTimeout(() => mode === 'menu' && demo(), 2500); } }
   }
   shake = Math.max(0, shake - dt * 5); paint(now); hud(); requestAnimationFrame(frame);
 }
 $('lv').onclick = e => { const l = e.target.dataset?.l; if (l !== undefined) start(+l); };
 $('goon').onclick = resume; $('exit').onclick = $('home').onclick = demo; $('again').onclick = () => start(level); $('clock').onclick = pause;
-document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); Sound.ctx?.suspend().catch(() => {}); } else if (Sound.ctx) Sound.wake(); });
+for (const e of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) document.addEventListener(e, () => Sound.wake(), { capture: true, passive: true });
+function hush(on) { Sound.mute(on); $('snd').setAttribute('aria-pressed', String(!on)); }
+$('snd').onclick = () => { hush(!Sound.muted); try { localStorage.setItem('mute', Sound.muted ? '1' : ''); } catch {} Sound.play('r0'); };
+try { hush(localStorage.getItem('mute') === '1'); } catch {}
+Sound.prepare(Object.keys(SOUNDS).filter(n => !/win|charge/.test(n)));
 let saved = null; try { saved = localStorage.getItem('lang'); } catch {}
 speak(pick(navigator.languages, saved)); resize(); const ro = new ResizeObserver(resize); ro.observe(pad); ro.observe(field);
 demo(); requestAnimationFrame(frame);

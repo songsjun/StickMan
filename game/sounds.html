@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>音效试听</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>:root{color-scheme:light dark;--bg:light-dark(#fdfefe,#141b33);--ink:light-dark(#1b2f86,#dfe8ff);--on:light-dark(#fff,#141b33)}*{box-sizing:border-box}body{margin:auto;max-width:640px;padding:20px 16px;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}h1{font-size:28px;margin:0 0 12px}h2{font-size:18px;margin:24px 0 8px}div{display:flex;flex-wrap:wrap;gap:8px}button,select{font:inherit;min-height:48px;padding:0 16px;border:2px solid var(--ink);border-radius:20px;background:var(--bg);color:var(--ink)}#win button{background:var(--ink);color:var(--on);flex:1 1 160px}</style></head>
+<body><h1>音效试听</h1><label>喊声的语言 <select id="lang"></select></label>
+<h2>胜利（三选一）</h2><div id="win"></div><h2>开战和结果</h2><div id="big"></div><h2>造兵</h2><div id="make"></div><h2>交战</h2><div id="war"></div>
+<script src="i18n.js"></script><script src="sound.js"></script><script>{
+const $ = i => document.getElementById(i), G = { win: { win: 'A 均衡（现在用的）', win2: 'B 清脆', win3: 'C 厚重悠长' }, big: { charge: '开战', tick: '倒数', lose: '输了', draw: '平局' }, make: { r0: '小兵', r1: '剑兵', r2: '盾兵', r3: '弓兵', miss: '没认出来' }, war: { hit: '小兵打', clang: '剑兵打', arrow: '射箭', wall: '打城堡', fall: '倒下', boom: '暴击' } };
+for (const g in G) for (const n in G[g]) { const b = document.createElement('button'); b.textContent = G[g][n]; b.onclick = async () => { Sound.wake(); try { await Sound.ctx.resume(); } catch {} Sound.fresh(); Sound.play(n); }; $(g).append(b); }
+$('lang').append(...Object.entries(TEXT).map(([c, t]) => new Option(t.name, c))); const set = c => { $('lang').value = Sound.lang = c; }; set(pick(navigator.languages)); $('lang').onchange = () => set($('lang').value);
+}</script></body></html>

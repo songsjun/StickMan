@@ -28,7 +28,7 @@ GitHub Pages 从 `main` 分支的根目录发布，推送后自动更新。根�
 
 ## 目录
 
-- `game/`：游戏。`sim.js` 是战斗规则，`recognize.js` 和 `model.js` 是识别，`i18n.js` 是各语言文字，`game.js` 是画面与操作。
+- `game/`：游戏。`sim.js` 是战斗规则，`recognize.js` 和 `model.js` 是识别，`i18n.js` 是各语言文字，`sound.js` 用代码合成音效（`sounds.html` 可试听），`game.js` 是画面与操作。
 - `experiments/recognition/`：识别模型的训练代码，以及早期的识别测试网页（`site/`）。
 - `docs/`：需求、验收标准、方案、决策记录和当前状态。接手项目先读 `docs/STATUS.md`。
 

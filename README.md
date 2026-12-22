@@ -2,6 +2,8 @@
 
 照着范例画火柴人，认出来就立刻上战场。先画 30 秒攒兵，再边打边画，推倒对方城堡就赢。支持手指、触控笔和鼠标，对手是 AI。
 
+在线玩：https://songsjun.github.io/StickMan/
+
 ## 运行
 
 ```
@@ -17,6 +19,10 @@ python3 -m http.server
 node --test game/test/sim.test.js   # 战斗规则与平衡
 python3 game/test/page.py           # 在浏览器里实际玩一局，需要 playwright
 ```
+
+## 部署
+
+GitHub Pages 从 `main` 分支的根目录发布，推送后自动更新。根目录的 `index.html` 只负责跳转到 `game/`。
 
 ## 目录
 

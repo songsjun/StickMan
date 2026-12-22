@@ -6,7 +6,7 @@
 
 ## 等用户决定
 - 补充的两条规则（城堡射箭、范围暴击）是否接受
-- GitHub 仓库的名字，以及公开还是私有
+- 在 GitHub 设置里开启 Pages（main 分支，根目录）
 
 ## 任务
 见 docs/PLAN.md
@@ -20,6 +20,11 @@
 ## 已知问题
 - 潦草的弓兵（弓和箭交叉成 Y 形）仍认不出，会提示重画
 - 识别只有 1 人的真人数据
+
+## 部署
+- 仓库：https://github.com/songsjun/StickMan
+- 网址：https://songsjun.github.io/StickMan/ （等待用户开启 Pages，尚未验证）
+- 每块测试通过后提交并推送到 main
 
 ## 重要决定
 见 docs/DECISIONS.md

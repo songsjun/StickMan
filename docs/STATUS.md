@@ -6,7 +6,6 @@
 
 ## 等用户决定
 - 补充的两条规则（城堡射箭、范围暴击）是否接受
-- 在 GitHub 设置里开启 Pages（main 分支，根目录）
 
 ## 任务
 见 docs/PLAN.md
@@ -23,7 +22,7 @@
 
 ## 部署
 - 仓库：https://github.com/songsjun/StickMan
-- 网址：https://songsjun.github.io/StickMan/ （等待用户开启 Pages，尚未验证）
+- 网址：https://songsjun.github.io/StickMan/ （2026-12-22 已上线，线上文件与仓库一致）
 - 每块测试通过后提交并推送到 main
 
 ## 重要决定

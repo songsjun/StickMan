@@ -11,7 +11,7 @@ test('G1 每种声音都有内容、不爆音、收尾干净', () => {
 });
 test('G3 欢呼录音都在，来源和授权有记录', () => {
   const fs = require('node:fs'), dir = __dirname + '/../audio/', credits = fs.readFileSync(dir + 'CREDITS.md', 'utf8');
-  for (const n of ['win', 'win2', 'win3']) assert.ok(fs.statSync(`${dir}cheer-${SOUNDS[n].cheer}.mp3`).size > 3e4, n); assert.match(credits, /CC0/);
+  assert.ok(fs.statSync(`${dir}${SOUNDS.win.cheer}.mp3`).size > 3e4); assert.match(credits, /CC0/);
 });
 test('G4 每种界面语言都有自己的冲锋喊声，且同样合格', () => {
   const { TEXT } = require('../i18n.js');

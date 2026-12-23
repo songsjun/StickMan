@@ -82,9 +82,7 @@ const SOUNDS = {
   // 结果
   lose: { vol: .6, make() { const m = new Mix(1.9); [[0, 392, .25], [.3, 370, .25], [.6, 349.2, .25], [.9, 329.6, .8]].forEach(([s, f, d]) => m.voice(s, d, d > .5 ? [[0, f], [.3, f], [.8, f * .8]] : [[0, f]], [[0, 'u'], [d * .5, 'a'], [d, 'u']], [[0, 0], [.04, .6], [d * .7, .5], [d, 0]], { breath: .1 })); return m.room(.1, .5).done(.7); } }, // 哇哇哇哇~
   draw: { vol: .5, make() { const m = new Mix(.9); horn(m, 0, .2, 523.25, .5); horn(m, .25, .5, 523.25, .5); return m.room(.1, .4).done(.7); } },
-  win: { vol: .5, cheer: 'a', make: party },
-  win2: { vol: .5, cheer: 'b', make: party },
-  win3: { vol: .15, cheer: 'c', make: party },
+  win: { vol: .15, cheer: 'cheer', make: party },
 };
 const render = (name, lang = 'zh') => SOUNDS[name].make(SHOUT[lang] ? lang : 'en');
 
@@ -104,7 +102,7 @@ const Sound = {
   prepare(names) { const l = [...names]; const go = () => { const n = l.shift(); if (!n) return; this.wave[this.key(n)] ||= render(n, this.lang); setTimeout(go, 15); }; setTimeout(go, 200); },
   // 欢呼录音：先下载，有了声音设备再解码；失败就只响旋律
   load(k) {
-    const t = this.tape[k] ||= {}; t.file ||= fetch(`audio/cheer-${k}.mp3`).then(r => { if (!r.ok) throw r.status; return r.arrayBuffer(); }).catch(() => null);
+    const t = this.tape[k] ||= {}; t.file ||= fetch(`audio/${k}.mp3`).then(r => { if (!r.ok) throw r.status; return r.arrayBuffer(); }).catch(() => null);
     if (this.ctx && !t.job) t.job = t.file.then(b => b && new Promise((ok, no) => this.ctx.decodeAudioData(b.slice(0), ok, no))).then(b => { t.buf = b; }).catch(() => {});
     return t.job;
   },
@@ -113,7 +111,7 @@ const Sound = {
     const c = this.ctx, s = SOUNDS[name]; if (this.muted || !c || c.state !== 'running') return;
     const now = performance.now(); if (s.gap && now - (this.last[name] ?? -1e9) < s.gap) return; this.last[name] = now;
     const key = this.key(name); if (!this.buf[key]) { const w = this.wave[key] ||= render(name, this.lang), b = this.buf[key] = c.createBuffer(2, w[0].length, RATE); b.getChannelData(0).set(w[0]); b.getChannelData(1).set(w[1]); }
-    const src = c.createBufferSource(), g = c.createGain(), big = name.startsWith('win'); src.buffer = this.buf[key]; g.gain.value = s.vol ?? 1; if (s.vary) src.playbackRate.value = 1 + (Math.random() * 2 - 1) * s.vary;
+    const src = c.createBufferSource(), g = c.createGain(), big = name === 'win'; src.buffer = this.buf[key]; g.gain.value = s.vol ?? 1; if (s.vary) src.playbackRate.value = 1 + (Math.random() * 2 - 1) * s.vary;
     // 胜利时先把战场的声音压下去，再放欢呼和旋律
     if (big) { const t = c.currentTime; this.fight.gain.cancelScheduledValues(t); this.fight.gain.setTargetAtTime(0, t, .03); }
     src.connect(g); g.connect(big ? this.out : this.fight); src.start(); if (big) this.live.push([src, g]);

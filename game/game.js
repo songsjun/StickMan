@@ -201,8 +201,8 @@ for (const e of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) do
 function hush(on) { Sound.mute(on); $('snd').setAttribute('aria-pressed', String(!on)); }
 $('snd').onclick = () => { hush(!Sound.muted); try { localStorage.setItem('mute', Sound.muted ? '1' : ''); } catch {} Sound.play('r0'); };
 try { hush(localStorage.getItem('mute') === '1'); } catch {}
-Sound.load('a');
-Sound.prepare(Object.keys(SOUNDS).filter(n => !/win.|charge/.test(n)));
+Sound.load('cheer');
+Sound.prepare(Object.keys(SOUNDS).filter(n => !/charge/.test(n)));
 let saved = null; try { saved = localStorage.getItem('lang'); } catch {}
 speak(pick(navigator.languages, saved)); resize(); const ro = new ResizeObserver(resize); ro.observe(pad); ro.observe(field);
 demo(); requestAnimationFrame(frame);

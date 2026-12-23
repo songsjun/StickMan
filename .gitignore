@@ -10,5 +10,4 @@ experiments/recognition/*.log
 experiments/recognition/model.json
 experiments/recognition/*.png
 
-server/.wrangler/
-server/node_modules/
+.wrangler/

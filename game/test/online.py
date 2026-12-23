@@ -1,4 +1,4 @@
-# 联机测试：两个浏览器真的对战。先在 server/ 里运行 npx wrangler dev --port 8787，再运行 python3 test/online.py
+# 联机测试：两个浏览器真的对战。先在仓库根目录运行 npx wrangler dev --port 8787，再运行 python3 test/online.py
 import json,os,http.server,threading,functools,sys
 from playwright.sync_api import sync_playwright
 os.chdir(os.path.dirname(os.path.abspath(__file__))+'/..');OUT='/tmp/shots/';os.makedirs(OUT,exist_ok=True)

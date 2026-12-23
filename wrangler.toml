@@ -1,5 +1,5 @@
 name = "stickman"
-main = "src/worker.js"
+main = "server/src/worker.js"
 compatibility_date = "2026-10-01"
 
 # 允许哪些网站连接，用逗号分隔（本机调试总是允许）

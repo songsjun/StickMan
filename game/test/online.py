@@ -46,8 +46,10 @@ with sync_playwright() as p:
   f=page(url=link);f.click('#njoin');playing(e);playing(f);h=page(url=link);h.click('#njoin');h.wait_for_timeout(700);ok('H1 第三个人进不来','两个人' in h.inner_text('#nt'),h.inner_text('#nt'))
   e.context.close();f.wait_for_function("mode=='end'",timeout=5000);ok('H4 对方关掉网页，立即告诉我',f.inner_text('#et')=='对方离开了')
   # 输的一方马上走，不打断赢家的庆祝
-  e=page();e.click('#friend');e.wait_for_timeout(300);f=page(url=e.input_value('#url'));f.click('#njoin');playing(e);playing(f);e.evaluate("()=>{const u=duel.sim;u.castle[1]=0;duel.end={w:0,c:[300,0]};u.over=true;u.winner=0}")
+  e=page();e.click('#friend');e.wait_for_timeout(300);f=page(url=e.input_value('#url'));f.click('#njoin');playing(e);playing(f);e.evaluate("()=>{const u=duel.sim;u.castle[1]=0;duel.end={w:0,c:[280,0]};u.over=true;u.winner=0}")
   e.wait_for_function("mode=='won'");f.context.close();e.wait_for_timeout(800);k=e.evaluate('mode');e.wait_for_function("mode=='end'",timeout=5000);ok('G3 对方提前离开，庆祝照常放完',k=='won' and '你赢' in e.inner_text('#et') and not e.is_visible('#again'),k)
+  # 版本不同
+  e=page();e.click('#friend');e.wait_for_timeout(300);f=page(url=e.input_value('#url'));f.evaluate("()=>{const s=WebSocket.prototype.send;WebSocket.prototype.send=function(m){return s.call(this,typeof m=='string'?m.replace('\"v\":2','\"v\":1'):m)}}");f.click('#njoin');e.wait_for_function("document.getElementById('nt').textContent.includes('刷新')",timeout=6000);ok('H3 两边版本不同，提示刷新，不开战',e.evaluate("mode!='play'"))
   # 陌生人
   q=page('en-US');q.click('#online');q.wait_for_timeout(500);ok('H2 先来的等待','Finding' in q.inner_text('#nt'));q.screenshot(path=OUT+'N5.png')
   z=page('es-MX');z.click('#online');playing(q);playing(z);ok('H2 后来的一到就开始',True)

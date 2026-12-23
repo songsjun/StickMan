@@ -2,6 +2,7 @@
 {
 // 中转服务器的地址，见 server/README.md。空着就不显示联机按钮。
 const SERVER = 'wss://stickman.filda.workers.dev';
+const VERSION = 2; // 战斗规则一改就加一：两边规则不同会算出不同的结果，不能对战
 const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname), base = local ? 'ws://127.0.0.1:8787' : location.hostname.endsWith('github.io') ? SERVER : '';
 const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', newCode = () => [...crypto.getRandomValues(new Uint8Array(7))].map(v => ABC[v % 32]).join('');
 const codeInUrl = () => (location.hash.match(/^#r-([A-Z0-9]{6,12})$/i) || [])[1]?.toUpperCase();
@@ -38,9 +39,9 @@ const go = () => { if (stage === 'lobby') lobby(); else if (stage === 'wait') ro
 function fail(why) { hang(); stage = 'off'; clearHash(); panel(why, ''); }
 const clearHash = () => { if (location.hash) history.replaceState(null, '', location.pathname + location.search); };
 
-function lobby() { stage = 'lobby'; kind = 'stranger'; link('/v1/lobby', m => { tries = 0; if (m.t === 'room') { code = m.id; room(); } }); }
+function lobby() { stage = 'lobby'; kind = 'stranger'; link(`/v${VERSION}/lobby`, m => { tries = 0; if (m.t === 'room') { code = m.id; room(); } }); }
 function room() {
-  stage = 'wait'; okMe = okYou = false; link('/v1/room/' + code, hear);
+  stage = 'wait'; okMe = okYou = false; link(`/v${VERSION}/room/` + code, hear);
   // 配到的人其实已经走了：回大厅重新找
   if (kind === 'stranger') late = setTimeout(() => { if (stage === 'wait') lobby(); }, 7000);
 }
@@ -49,12 +50,12 @@ function hear(m) {
   if (m.t === 'full') return fail('noSelf');
   if (m.t === 'pair') { clearTimeout(late); host = !!m.host; okMe = okYou = false; stage = 'ready'; mode === 'play' && (mode = 'end'); panel('found', '', { cancel: '' }); Sound.play('draw'); setTimeout(ready, 1200); return; }
   if (m.t === 'gone') { if (done()) { alone(); stage = kind === 'friend' ? 'wait' : 'over'; } else if (stage === 'play') over('gone'); else if (stage === 'ready') { if (kind === 'friend') { stage = 'wait'; waiting(); } else lobby(), searching(); } return; }
-  if (m.t === 'r') { okYou = true; return begin(); }
+  if (m.t === 'r') { if (m.v !== VERSION) { tell({ t: 'r', v: VERSION }); setTimeout(() => fail('old'), 200); return; } okYou = true; return begin(); }
   if (m.t === 'go' && !host && Number.isInteger(m.seed)) return launch(m.seed);
   if (duel && (stage === 'play' || m.t === 'e')) duel.receive(m);
 }
 // 双方都在看着页面才开始
-function ready() { if (stage !== 'ready' && stage !== 'over') return; if (document.hidden) return; if (!okMe) { okMe = true; tell({ t: 'r' }); } begin(); }
+function ready() { if (stage !== 'ready' && stage !== 'over') return; if (document.hidden) return; if (!okMe) { okMe = true; tell({ t: 'r', v: VERSION }); } begin(); }
 function begin() { if (host && okMe && okYou && (stage === 'ready' || stage === 'over')) { const seed = crypto.getRandomValues(new Uint32Array(1))[0] >>> 1; tell({ t: 'go', seed }); launch(seed); } }
 function launch(seed) {
   reset(); ais = []; okMe = okYou = false; stage = 'play'; online.open = kind === 'friend';

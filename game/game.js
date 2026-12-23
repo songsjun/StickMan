@@ -41,7 +41,7 @@ function say(key, v = {}, no) { said = [key, v]; $('say').textContent = key && t
 
 // ---------- 语言 ----------
 let lang = 'zh', hand = 'cursive';
-const tr = (key, v = {}) => TEXT[lang][key].replace(/\{(\w+)\}/g, (_, k) => v[k]);
+const tr = (key, v = {}) => key === 'beats' ? [1, 2, 3, 1].map(i => TEXT[lang].units[i]).join(' ▸ ') : TEXT[lang][key].replace(/\{(\w+)\}/g, (_, k) => v[k]);
 function speak(code) {
   lang = code; const T = TEXT[code], font = fontOf(code); document.documentElement.lang = code; document.title = T.title;
   for (const e of document.querySelectorAll('[data-t]')) e.textContent = T[e.dataset.t];
@@ -86,6 +86,13 @@ function resize() {
   fit(pad, g); fit(field, f); W = field.clientWidth; H = field.clientHeight; size = Math.max(30, Math.min(72, H * .3, W * .105)); fort = Math.min(size * 2.1, H * .55); edge = fort * .66;
   paper = getComputedStyle($('board')).backgroundColor; colors = [getComputedStyle(document.body).color, getComputedStyle(document.querySelector('.foe')).color, getComputedStyle(document.querySelector('.eg')).borderColor]; redraw();
 }
+// 攒兵时看不到对方是什么兵：画成一张折起来的纸，位置也打乱，免得从站位猜出来
+const veiled = u => u.side === 1 && battle.phase === 'muster' && mode !== 'menu', veilX = id => 1000 - 45 - (id * .381 % 1) * 95;
+function veil(x, y, id) {
+  const s = size * .36, h = size * .8; f.fillStyle = paper; f.strokeStyle = colors[1]; f.lineWidth = 2.2;
+  f.beginPath(); f.rect(x - s, y - h, s * 2, h); f.fill(); pen([[x - s, y - h], [x + s * .5, y - h], [x + s, y - h + s * .5], [x + s, y], [x - s, y], [x - s, y - h]], id % 9 + 1); pen([[x + s * .5, y - h], [x + s * .5, y - h + s * .5], [x + s, y - h + s * .5]], 2);
+  f.fillStyle = colors[1]; f.font = `${size * .5}px ${hand}`; f.textAlign = 'center'; f.fillText('?', x, y - h * .28);
+}
 const wob = (a, b) => Math.sin(a * 12.9898 + b * 78.233) * 1.3;
 function pen(pts, s) { trace(f, pts.map(([x, y], i) => [x + wob(i, s), y + wob(s, i)])); }
 function castle(side) {
@@ -117,15 +124,16 @@ function paint(now) {
   const row = battle.units.map(u => [u, looks.get(u.id)]).sort((a, b) => a[1].lane - b[1].lane), unit = (W - edge * 2) / 1000;
   spread(row, unit);
   for (const [u, v] of row) {
-    const go = battle.phase === 'fight' && !u.busy; v.x += (u.x + v.off - v.x) * .2;
+    const go = battle.phase === 'fight' && !u.busy; const secret = veiled(u); if (secret) v.x = veilX(u.id); else { if (v.secret) v.born = now; v.x += (u.x + v.off - v.x) * .2; } v.secret = secret;
     const joy = wonAt && now > wonAt + HIT * 1000 && u.side === 0, w = calm || !(go || joy) ? 0 : Math.sin(now / 95 + v.f) * (joy ? 2.6 : 1), pop = calm ? 0 : Math.max(0, 1 - (now - v.born) / 300), hit = Math.max(0, 1 - (now - v.hit) / 180), dir = u.side ? -1 : 1, y = ground(v.lane) - Math.abs(w) * size * .07 - Math.sin(pop * 3.14) * size * .4, x = px(v.x) + (calm ? 0 : hit * dir * size * .14);
+    if (secret) { veil(x, y, u.id); continue; }
     put(v, x, y, w * .07 + (calm ? 0 : hit * dir * .22), 1);
     if (u.hp < v.max) { f.strokeStyle = colors[u.side]; f.lineWidth = 2; f.beginPath(); f.moveTo(x - size * .25, y - v.h - 3); f.lineTo(x - size * .25 + size * .5 * u.hp / v.max, y - v.h - 3); f.stroke(); }
   }
   for (const e of fx) {
     const t = (now - e.at) / e.ms; if (t < 0 || t >= 1) continue; f.strokeStyle = colors[e.side]; f.lineWidth = 2.2;
     if (e.kind === 'arrow') arrow(e.x + (e.tx - e.x) * t, e.y + (e.ty - e.y) * t - Math.sin(t * 3.14) * size * .5, Math.sign(e.tx - e.x) || 1, (t - .5) * .9);
-    else { const r = (e.kind === 'boom' ? size * 1.1 : size * .22) * (.5 + t * .5), n = e.kind === 'boom' ? 12 : 5; f.globalAlpha = 1 - t * t; f.beginPath(); for (let i = 0; i <= n * 2; i++) { const a = i * Math.PI / n, q = i % 2 ? r : r * .55; f.lineTo(e.tx + Math.cos(a) * q, e.ty + Math.sin(a) * q * .85); } f.stroke(); if (e.kind === 'boom') { f.fillStyle = colors[e.side]; f.font = `${size * .6}px ${hand}`; f.textAlign = 'center'; f.fillText(tr('boom'), e.tx, e.ty - size * .9 * t - size * .3); } f.globalAlpha = 1; }
+    else { const r = (e.kind === 'boom' ? size * 1.1 : size * (e.big ? .42 : .22)) * (.5 + t * .5), n = e.kind === 'boom' ? 12 : 5; f.globalAlpha = 1 - t * t; f.beginPath(); for (let i = 0; i <= n * 2; i++) { const a = i * Math.PI / n, q = i % 2 ? r : r * .55; f.lineTo(e.tx + Math.cos(a) * q, e.ty + Math.sin(a) * q * .85); } f.stroke(); if (e.kind === 'boom') { f.fillStyle = colors[e.side]; f.font = `${size * .6}px ${hand}`; f.textAlign = 'center'; f.fillText(tr('boom'), e.tx, e.ty - size * .9 * t - size * .3); } f.globalAlpha = 1; }
   }
   fx = fx.filter(e => now - e.at < e.ms); burst(now);
 }
@@ -146,14 +154,15 @@ function react(now) {
     if (a) a.hit = now; if (!e.to) shake = 1;
     if (mode === 'play') Sound.play(e.crit && e.to ? 'boom' : !e.to ? 'wall' : e.type === 3 ? 'arrow' : e.type === 1 ? 'clang' : 'hit');
     const far = e.type === 3; if (far && fx.length < 60) fx.push({ kind: 'arrow', at: now, ms: 260, x: a ? px(a.x) : px(e.x), y, tx: b ? px(b.x) : tx, ty, side: e.side });
-    if (e.crit && e.to) fx.push({ kind: 'boom', at: now + (far ? 240 : 0), ms: 700, tx, ty, side: e.side }); else if (fx.length < 60) fx.push({ kind: 'hit', at: now + (far ? 240 : 60), ms: 200, tx, ty, side: e.side });
+    if (e.crit && e.to) fx.push({ kind: 'boom', at: now + (far ? 240 : 0), ms: 700, tx, ty, side: e.side }); else if (fx.length < 60) fx.push({ kind: 'hit', at: now + (far ? 240 : 60), ms: e.good ? 300 : 200, big: e.good, tx, ty, side: e.side });
   }
 }
-let ticked = 0;
+let ticked = 0, hinted = 0;
 function hud() {
   const t = battle.t, left = Math.ceil(battle.phase === 'muster' ? RULE.muster - t : RULE.muster + RULE.fight - t), [a, b] = battle.castle;
   const key = [mode, left, a, b].join(); if (key === shown) return; shown = key;
   const busy = mode === 'play' || mode === 'won'; $('lang').hidden = busy; $('clock').hidden = !busy;
+  if (mode === 'play' && battle.phase === 'muster' && (left === 24 || left === 14) && left !== hinted) { hinted = left; if (left === 24) say('secret'); else say('beats'); }
   if (mode === 'play' && battle.phase === 'muster' && left <= 3 && left !== ticked) { ticked = left; Sound.play('tick'); }
   $('clock').textContent = battle.phase === 'muster' ? tr('muster', { n: left }) : `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
   [a, b].forEach((v, i) => { $('h' + i).textContent = Math.ceil(v); $('b' + i).style.width = v / battle.castleMax * 100 + '%'; });

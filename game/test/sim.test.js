@@ -48,6 +48,23 @@ test('B7（可选）单一兵种不超过 70%', () => {
   const r = [0, 1, 2, 3].map(t => rate(200, s => match(s, T[t], mean, () => t, i => [2, 1, 3, 0][i % 4]))); console.log('  小/剑/盾/弓 对混编胜率', r.join(' '));
   for (const v of r) assert.ok(v <= .7);
 });
+// 按真人画每种兵要花的时间来出兵；f(战斗, 第几个, 哪一方, 随机数) 返回要画的兵
+const { advise, rng } = require('../sim.js'), COST = [2.6, 3.1, 3.5, 3.3];
+function duel(seed, fa, fb, va = 1, vb = 1) {
+  const b = new Battle(seed), r = rng(seed ^ 99), p = [[fa, va], [fb, vb]].map(([f, v], k) => { const t = f(b, 0, k, r); return { f, v, i: 0, t, at: COST[t] / v }; });
+  while (!b.over) { p.forEach((q, k) => { if (b.t >= q.at) { b.spawn(k, q.t); q.t = q.f(b, ++q.i, k, r); q.at += COST[q.t] / q.v; } }); b.step(); } return b;
+}
+const only = t => () => t, any = (b, i, k, r) => Math.floor(r() * 4), wise = (b, i, k, r) => advise(b, k, r) ?? any(b, i, k, r);
+const biased = () => { const m = new WeakMap(); return (b, i, k, r) => { if (!m.has(b)) m.set(b, any(b, i, k, r)); return r() < .6 ? m.get(b) : any(b, i, k, r); }; };
+const share = (n, f) => { let w = 0; for (let s = 1; s <= n; s++) { const x = f(s * 7919).winner; w += x === 0 ? 1 : x === -1 ? .5 : 0; } return w / n; };
+test('I1 剑破盾、盾挡箭、弓射剑', () => { for (const [a, b] of [[剑兵, 盾兵], [盾兵, 弓兵], [弓兵, 剑兵]]) assert.ok(share(100, s => duel(s, only(a), only(b))) >= .7); });
+test('I1 没有万能兵：只画一种，打不过搭配着画的', () => { const v = [0, 1, 2, 3].map(t => share(200, s => duel(s, only(t), any))); console.log('  只画一种的胜率', v.join(' ')); assert.ok(v.every(x => x < .48)); });
+test('I1 会看局势有回报，手快也仍然有用', () => {
+  const a = share(200, s => duel(s, wise, biased())), b = share(200, s => duel(s, any, any, 1.2)), c = share(200, s => duel(s, biased(), wise, 1.2)); console.log('  会看局势对偏科', a, ' 手快 20%', b, ' 手快 20% 但偏科，对会看局势', c);
+  assert.ok(a >= .65 && a <= .85); assert.ok(b >= .65 && b <= .9); assert.ok(c >= .4 && c <= .7);
+});
+test('I1 一局长短合适：平均 1.5～2.5 分钟，多数能推倒城堡', () => { let t = 0, full = 0; for (let s = 1; s <= 200; s++) { const b = duel(s * 7919, any, any); t += b.t; full += b.t > 209.9; } console.log('  平均', Math.round(t / 200), '秒，打满时间的占', full / 200); assert.ok(t / 200 >= 90 && t / 200 <= 150 && full / 200 <= .35); });
+test('I2 电脑在攒兵时也看不到对方出什么兵', () => { const b = new Battle(1); b.spawn(0, 剑兵); assert.equal(advise(b, 1, Math.random), null); run(b, 31); assert.equal(advise(b, 1, () => .5), 弓兵); });
 test('C1 城堡归零立即结束', () => { const b = new Battle(1); run(b, 31); b.castle[1] = 1; const u = b.spawn(0, 剑兵); u.x = 960; run(b, 5); assert.ok(b.over); assert.equal(b.winner, 0); });
 test('C2 到时比血量，相同算平局', () => {
   const f = (p, q) => { const b = new Battle(1); b.castle = [p, q]; run(b, 999); assert.ok(Math.abs(b.t - 210) < .1); return b.winner; };

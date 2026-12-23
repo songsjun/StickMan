@@ -16,7 +16,7 @@ with sync_playwright() as p:
   src=open(X+'real1.py').read().split('im=')[0];ns={};exec(src,ns)
   conv=lambda s:[[list(q) for q in zip(*[iter(map(int,k.split()))]*2)] for k in s.split('|')]
   print('真实画作：拿剑的小人 ->',g.evaluate('s=>recognize(s)',conv(ns['A'])),' 潦草弓兵 ->',g.evaluate('s=>recognize(s)',conv(ns['B'])))
-  ex=g.evaluate('''()=>[...document.querySelectorAll('.eg path')].map(p=>recognize(p.getAttribute('d').split(/(?=M)/).map(d=>{const e=document.createElementNS('http://www.w3.org/2000/svg','path');e.setAttribute('d',d);const L=e.getTotalLength(),n=Math.max(2,Math.ceil(L/2));return Array.from({length:n+1},(_,i)=>{const q=e.getPointAtLength(L*i/n);return[q.x,q.y]})})).type)''');ok('四个范例都认得出',ex==[0,1,2,3],ex)
+  ex=g.evaluate('''()=>[...document.querySelectorAll('.eg>svg path')].map(p=>recognize(p.getAttribute('d').split(/(?=M)/).map(d=>{const e=document.createElementNS('http://www.w3.org/2000/svg','path');e.setAttribute('d',d);const L=e.getTotalLength(),n=Math.max(2,Math.ceil(L/2));return Array.from({length:n+1},(_,i)=>{const q=e.getPointAtLength(L*i/n);return[q.x,q.y]})})).type)''');ok('四个范例都认得出',ex==[0,1,2,3],ex)
   g.wait_for_timeout(2500);g.screenshot(path=OUT+'1menu.png')
   def draw(g,s):
     bb=g.locator('#pad').bounding_box();a=[q for k in s for q in k];x0=min(q[0] for q in a);y0=min(q[1] for q in a);k=.8*min(bb['width']/max(.01,max(q[0] for q in a)-x0),bb['height']/max(.01,max(q[1] for q in a)-y0))
@@ -41,7 +41,7 @@ with sync_playwright() as p:
   t=g.evaluate('battle.tick');g.evaluate("Object.defineProperty(document,'hidden',{value:true,configurable:true});document.dispatchEvent(new Event('visibilitychange'))");a=g.evaluate('battle.tick');g.wait_for_timeout(700);c=g.evaluate('battle.tick')
   ok('E4 切走后暂停',a==c and g.is_visible('#stop'));g.evaluate("Object.defineProperty(document,'hidden',{value:false,configurable:true})");g.click('#goon');g.wait_for_timeout(300);ok('E4 可以继续',g.evaluate('battle.tick')>c)
   g.evaluate('battle.castle[1]=1');g.evaluate('for(let i=0;i<6;i++){const u=battle.spawn(0,1);enlist(u,doodle(1));u.x=950}');g.wait_for_timeout(4200);g.screenshot(path=OUT+'4end.png');ok('C1 推倒城堡后结算',g.is_visible('#end') and '赢' in g.inner_text('#et'),g.inner_text('#end').replace('\n',' '))
-  g.click('#again');g.wait_for_timeout(200);ok('C3 再来一局会清空',g.evaluate('battle.units.length')==0 and g.evaluate('battle.castle')==[300,300])
+  g.click('#again');g.wait_for_timeout(200);ok('C3 再来一局会清空',g.evaluate('battle.units.length')==0 and g.evaluate('battle.castle')==[280,280])
   ok('E5 没有任何上传',all(m=='GET' and (u.startswith(URL) or 'fonts.g' in u) for m,u in g.net),len(g.net));ok('没有脚本错误',not g.er,g.er)
   ses=g.context.new_cdp_session(g);ses.send('Emulation.setCPUThrottlingRate',{'rate':4})
   fps=g.evaluate('''async()=>{battle.tick=950;battle.castle=[1e6,1e6];for(let i=0;i<100;i++){const u=battle.spawn(i%2,i%4);enlist(u,doodle(u.type));u.hp=1e6;u.x=300+Math.random()*400}let n=0;const t=performance.now();await new Promise(r=>{const k=()=>{n++;performance.now()-t<3000?requestAnimationFrame(k):r()};requestAnimationFrame(k)});return n/3}''')
@@ -51,11 +51,11 @@ with sync_playwright() as p:
     q=page(viewport=dict(width=vw,height=vh),color_scheme='dark' if dark else 'light');q.click('[data-l="2"]');[draw(q,pick[t][t+2]) for t in range(4)];q.evaluate('battle.tick=890');q.wait_for_timeout(6500)
     ov=q.evaluate('document.documentElement.scrollWidth>innerWidth||document.documentElement.scrollHeight>innerHeight');ok(f'E1 {vw}x{vh} 不超出屏幕、能出兵',not ov and sum(q.evaluate('drawn'))==4 and not q.er,q.evaluate('drawn'));q.screenshot(path=OUT+name+'.png')
   # 多语言：自动选择、不超出屏幕、手动切换后记住
-  wide='''()=>[...document.querySelectorAll('button,.eg b,#say,h1,h2,.hp,#clock,select,.over p')].filter(e=>e.offsetParent&&(e.scrollWidth>e.clientWidth+1||e.getBoundingClientRect().right>innerWidth+1||e.getBoundingClientRect().left<-1)).map(e=>e.id+':'+e.textContent.slice(0,30))'''
+  wide='''()=>[...document.querySelectorAll('button,.eg b,.eg span,#say,h1,h2,.hp,#clock,select,.over p')].filter(e=>e.offsetParent&&(e.scrollWidth>e.clientWidth+1||e.getBoundingClientRect().right>innerWidth+1||e.getBoundingClientRect().left<-1)).map(e=>e.id+':'+e.textContent.slice(0,30))'''
   for loc,want in (('zh-CN','zh'),('zh-TW','zh-Hant'),('en-CA','en'),('fr-CA','fr'),('es-MX','es'),('de-DE','de'),('pt-BR','pt'),('ja-JP','ja'),('ko-KR','ko'),('sw-KE','en')):
     q=page(viewport=dict(width=360,height=600),locale=loc);q.wait_for_timeout(150);bad1=q.evaluate(wide);got=q.evaluate('document.documentElement.lang');fits=q.evaluate("(()=>{const m=document.getElementById('menu');return m.scrollHeight-m.clientHeight})()");seen=q.evaluate("(()=>{const m=document.getElementById('menu').getBoundingClientRect();return [...document.querySelectorAll('#lv button')].every(b=>b.getBoundingClientRect().bottom<=m.bottom)})()");q.screenshot(path=OUT+'L_'+want+'.png')
     q.click('[data-l="1"]');over=[]
-    for k in ('begin','miss','fight'):q.evaluate('k=>say(k)',k);over+=q.evaluate(wide)
+    for k in ('begin','miss','fight','secret','beats'):q.evaluate('k=>say(k)',k);over+=q.evaluate(wide)
     for u in range(4):
       for k in ('ready','charge'):q.evaluate('([k,u])=>say(k,{u})',[k,u]);over+=q.evaluate(wide)
     q.evaluate('pause()');over+=q.evaluate(wide);q.evaluate("mode='play';battle.winner=1;battle.castle=[0,300];finish()");over+=q.evaluate(wide)
@@ -64,6 +64,11 @@ with sync_playwright() as p:
   ok('F2 手动切换立即生效，刷新后仍记住',a=='Guerra de monigotes' and q.inner_text('#menu h1')==a and q.title()==a,a)
   q.click('[data-l="0"]');draw(q,pick[1][2]);n=q.evaluate('battle.units.length');q.click('#clock');q.select_option('#lang','fr');q.click('#goon');q.wait_for_timeout(150)
   ok('F3 对战中切换，战局不丢',q.evaluate('battle.units.length')>=n and n>=1 and 'Épée' in q.inner_text('#say') and 'Dessine' in q.inner_text('#clock'),q.inner_text('#say'))
+  # 相克与暗中攒兵
+  q=page(viewport=dict(width=390,height=700));q.click('[data-l="1"]');q.evaluate("()=>{for(let i=0;i<4;i++){const u=battle.spawn(1,i);enlist(u,doodle(i))}}");draw(q,pick[2][1]);q.wait_for_timeout(300);q.screenshot(path=OUT+'V1.png')
+  xs=q.evaluate("battle.units.filter(u=>u.side).map(u=>[veiled(u),Math.round(looks.get(u.id).x-veilX(u.id))])");ok('I2 攒兵时对方的兵盖着，站位也看不出',len(xs)>=4 and all(v and d==0 for v,d in xs) and not q.evaluate("battle.units.filter(u=>!u.side).some(veiled)"),xs)
+  q.evaluate('battle.tick=29.8*30|0');q.wait_for_timeout(700);q.screenshot(path=OUT+'V2.png');ok('I2 一开战全部揭晓',not q.evaluate('battle.units.some(veiled)'))
+  ok('I1 范例旁有相克图标，卡片不溢出',q.evaluate("[...document.querySelectorAll('.eg')].filter(e=>e.querySelector('.vs')).length===3&&[...document.querySelectorAll('.eg span')].every(e=>e.scrollWidth<=e.clientWidth+1)"))
   # 停笔判定：鼠标画到一半停下来，不能被清掉
   q=page(viewport=dict(width=1200,height=760));q.click('[data-l="0"]');s=pick[1][2];bb=q.locator('#pad').bounding_box()
   def part(ks):

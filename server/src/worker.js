@@ -1,6 +1,7 @@
 // 联机中转：只负责把两个人配到一起、互相转发消息。不存任何数据，不看内容。
-//   /v1/room/房间号   两个人进同一个房间就开打
-//   /v1/lobby         先来的等着，后来的一到就给两人发同一个房间号
+//   /v2/room/房间号   两个人进同一个房间就开打
+//   /v2/lobby         先来的等着，后来的一到就给两人发同一个房间号
+// 数字是游戏规则的版本，不同版本在大厅里不会配到一起
 import { DurableObject } from 'cloudflare:workers';
 
 const MAX_TEXT = 8000, STALE = 25000; // 单条消息上限；等待的人多久没动静就当他走了（毫秒）
@@ -9,14 +10,14 @@ const shut = (ws, code, why) => { try { ws.close(code, why); } catch {} };
 
 export default {
   async fetch(req, env) {
-    const url = new URL(req.url), room = url.pathname.match(/^\/v1\/room\/([A-Z0-9]{6,12})$/);
+    const url = new URL(req.url), room = url.pathname.match(/^\/v\d{1,3}\/room\/([A-Z0-9]{6,12})$/), lobby = url.pathname.match(/^\/(v\d{1,3})\/lobby$/);
     if (url.pathname === '/') return new Response('stickman ok');
-    if (!room && url.pathname !== '/v1/lobby') return new Response('not found', { status: 404 });
+    if (!room && !lobby) return new Response('not found', { status: 404 });
     if (req.headers.get('Upgrade') !== 'websocket') return new Response('websocket only', { status: 426 });
     const from = req.headers.get('Origin') || '';
     if (!env.ORIGINS.split(',').includes(from) && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(from)) return new Response('forbidden', { status: 403 });
     const ns = room ? env.ROOM : env.LOBBY;
-    return ns.get(ns.idFromName(room ? room[1] : 'v1')).fetch(req);
+    return ns.get(ns.idFromName(room ? room[1] : lobby[1])).fetch(req);
   },
 };
 

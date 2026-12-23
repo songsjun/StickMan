@@ -2,10 +2,9 @@
 更新日期：2026-12-22
 
 ## 下一步
-用户在 Cloudflare 部署 server/，把地址填进 game/online.js 的 SERVER，再在线上验证联机。
+用户用真手机试联机：约朋友、在线对战。
 
 ## 等用户决定
-- 部署中转服务器（步骤见 server/README.md）
 - 和陌生人对战时不显示对方的画，是否同意
 - 开战的「冲啊」目前是合成声，要不要换成真实录音
 
@@ -24,6 +23,7 @@
 - 识别只有 1 人的真人数据
 
 ## 部署
+- 中转服务器：https://stickman.filda.workers.dev （Cloudflare，推送到 main 自动部署）
 - 仓库：https://github.com/songsjun/StickMan
 - 网址：https://songsjun.github.io/StickMan/ （2026-12-22 已上线，线上文件与仓库一致）
 - 每块测试通过后提交并推送到 main

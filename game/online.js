@@ -1,7 +1,7 @@
 // 联机的网络和界面：约朋友（发链接）、在线匹配、断线处理。对战逻辑在 duel.js，中转服务器在 ../server。
 {
-// 部署好中转服务器后，把地址填在这里，例如 'wss://stickman.你的名字.workers.dev'。空着就不显示联机按钮。
-const SERVER = '';
+// 中转服务器的地址，见 server/README.md。空着就不显示联机按钮。
+const SERVER = 'wss://stickman.filda.workers.dev';
 const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname), base = local ? 'ws://127.0.0.1:8787' : location.hostname.endsWith('github.io') ? SERVER : '';
 const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', newCode = () => [...crypto.getRandomValues(new Uint8Array(7))].map(v => ABC[v % 32]).join('');
 const codeInUrl = () => (location.hash.match(/^#r-([A-Z0-9]{6,12})$/i) || [])[1]?.toUpperCase();

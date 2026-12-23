@@ -1,7 +1,7 @@
-// 音效：全部由代码合成，没有音频文件。风格是孩子玩打仗时嘴里的配音。
+// 音效：除了胜利的欢呼是真实录音，其余由代码合成。风格是孩子玩打仗时嘴里的配音。
 // render(名字) 只算波形，返回 [左, 右] 两个声道；Sound 负责播放和静音。
 const { SHOUT, SOUNDS, render, RATE, HIT, Sound } = (() => {
-const RATE = 44100, TAU = Math.PI * 2, HIT = .45; // HIT：胜利音效里「落下」那一刻的时间，画面按它对齐
+const RATE = 44100, TAU = Math.PI * 2, HIT = .1; // HIT：胜利声开始后多久城堡炸开
 const lerp = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 // 按时间点连线取值：at([[0,1],[.2,0]], t)
 function at(p, t) { if (t <= p[0][0]) return p[0][1]; for (let i = 1; i < p.length; i++) if (t < p[i][0]) return lerp(p[i - 1][1], p[i][1], (t - p[i - 1][0]) / (p[i][0] - p[i - 1][0])); return p[p.length - 1][1]; }
@@ -32,14 +32,14 @@ class Mix {
 const VOWEL = { a: [1000, 1550, 3300], e: [650, 2300, 3300], i: [400, 2900, 3600], o: [600, 1050, 3100], u: [430, 1000, 3000] };
 // 各地孩子的喊法，用元音和音调模仿：每个音节是 [开始, 时长, 元音滑动, 音高滑动]。模仿的是腔调，不是清楚的词。
 const SHOUT = {
-  zh: { charge: [[0, .3, 'ou', 300, 380], [.3, .95, 'aa', 470, 400]], cheer: [[0, 1.5, 'iee', 340, 500]] }, // 冲啊 / 耶
-  en: { charge: [[0, 1.2, 'aaa', 330, 440]], cheer: [[0, 1.5, 'iei', 360, 520]] }, // chaaarge / yaaay
-  fr: { charge: [[0, .18, 'a', 330, 330], [.22, .2, 'a', 370, 370], [.46, .75, 'aa', 470, 420]], cheer: [[0, 1.5, 'uee', 330, 490]] }, // à l'attaque / ouais
-  es: { charge: [[0, .18, 'a', 330, 330], [.22, .5, 'aa', 470, 460], [.76, .45, 'e', 430, 380]], cheer: [[0, .3, 'ie', 420, 480], [.34, 1.2, 'ee', 520, 460]] }, // al ataque / ¡bieeen!
-  de: { charge: [[0, .2, 'a', 340, 340], [.24, .6, 'aa', 470, 450], [.88, .35, 'e', 390, 350]], cheer: [[0, .35, 'iu', 400, 420], [.4, 1.1, 'uu', 560, 500]] }, // Attacke / juhu
-  pt: { charge: [[0, .25, 'au', 330, 340], [.28, .5, 'aa', 470, 450], [.82, .4, 'i', 400, 360]], cheer: [[0, .7, 'ee', 480, 500], [.74, .8, 'aa', 440, 400]] }, // ao ataque / eeeba
-  ja: { charge: [[0, .25, 'i', 340, 360], [.3, .95, 'ee', 470, 420]], cheer: [[0, .22, 'ia', 380, 420], [.36, 1.15, 'aa', 540, 470]] }, // 行けー / やったー
-  ko: { charge: [[0, .32, 'o', 350, 370], [.36, .9, 'ie', 470, 410]], cheer: [[0, 1.5, 'uaa', 340, 500]] }, // 돌격 / 와아
+  zh: { charge: [[0, .3, 'ou', 300, 380], [.3, .95, 'aa', 470, 400]] }, // 冲啊
+  en: { charge: [[0, 1.2, 'aaa', 330, 440]] }, // chaaarge
+  fr: { charge: [[0, .18, 'a', 330, 330], [.22, .2, 'a', 370, 370], [.46, .75, 'aa', 470, 420]] }, // à l'attaque
+  es: { charge: [[0, .18, 'a', 330, 330], [.22, .5, 'aa', 470, 460], [.76, .45, 'e', 430, 380]] }, // al ataque
+  de: { charge: [[0, .2, 'a', 340, 340], [.24, .6, 'aa', 470, 450], [.88, .35, 'e', 390, 350]] }, // Attacke
+  pt: { charge: [[0, .25, 'au', 330, 340], [.28, .5, 'aa', 470, 450], [.82, .4, 'i', 400, 360]] }, // ao ataque
+  ja: { charge: [[0, .25, 'i', 340, 360], [.3, .95, 'ee', 470, 420]] }, // 行けー
+  ko: { charge: [[0, .32, 'o', 350, 370], [.36, .9, 'ie', 470, 410]] }, // 돌격
 };
 SHOUT['zh-Hant'] = SHOUT.zh;
 function kids(m, start, n, syllables, amp) { // 一群孩子一起喊，每人的音高和时间都差一点
@@ -51,36 +51,16 @@ function kids(m, start, n, syllables, amp) { // 一群孩子一起喊，每人�
 }
 const horn = (m, start, dur, f, a) => m.voice(start, dur, [[0, f * .94], [.03, f]], [[0, 'u'], [.05, 'o']], [[0, 0], [.015, a], [dur * .7, a * .8], [dur, 0]], { breath: .1, seed: 5 });
 
-// 胜利。要的感觉：先绷紧，留一瞬间的空，然后所有声音在同一刻正正好好落下（HIT），再彻底释放。
-const bars = (m, start, notes, amp, len = .6) => notes.forEach((f, i) => m.knock(start + i * .004, [[f, 1, len], [f * 2, .35, len * .5], [f * 3.01, .14, len * .25]], amp, (i / (notes.length - 1 || 1) - .5) * .9)); // 玩具琴
-const drum = (m, start, amp) => { const r = noiseOf(77); m.tone(start, .75, [[0, 170], [.05, 88], [.75, 46]], [[0, 0], [.003, amp], [.16, amp * .6], [.75, 0]]); m.knock(start, [[196, .5, .09], [294, .35, .07], [431, .22, .05]], amp); m.add(start, .05, t => r() * amp * .8 * Math.exp(-t / .009)); }; // 大鼓
-const choir = (m, start, dur, notes, amp) => notes.forEach((f, i) => horn(m, start, dur, f, amp / Math.sqrt(notes.length))); // 嘴巴吹的号，几个人齐吹
-const C = [261.63, 392, 523.25, 659.25, 783.99, 1046.5];
-const VICTORY = {
-  // 轰塌：鼓点越滚越急，「哒——」一声齐奏，城堡轰然倒下，积木哗啦啦落地
-  crash(m, T) {
-    for (let i = 0, t = 0; t < T - .09; i++, t += lerp(.07, .035, t / T)) m.knock(t, [[180, .7, .02], [330, .4, .014]], lerp(.04, .2, t / T));
-    drum(m, T, 1.15); choir(m, T, 1, C.slice(1, 5), .55); bars(m, T, C, .16);
-    m.hiss(T, .9, [[0, 1800], [.15, 700], [.9, 220]], .9, [[0, .55], [.1, .4], [.9, 0]]);
-    const r = noiseOf(5); for (let i = 0; i < 22; i++) { const t = .16 + Math.pow(i / 22, 1.3) * .95, f = 520 + Math.abs(r()) * 900; m.knock(T + t, [[f, .7, .02], [f * 2.3, .35, .01]], .3 * (1 - i / 26), r() * .8); }
-  },
-  // 绽放：小琴一溜上行，停一下，整个和弦稳稳落下，越亮越开
-  bloom(m, T) {
-    [392, 440, 493.88, 587.33, 698.46].forEach((f, i) => bars(m, i * .062, [f], .07 + i * .012, .05));
-    drum(m, T, .95); bars(m, T, [130.81, ...C, 1318.5], .3, .95); choir(m, T, 1.1, [392, 523.25, 659.25], .4);
-    [1046.5, 1318.5, 1568, 2093, 2637, 3136].forEach((f, i) => bars(m, T + .12 + i * .055, [f], .075, .45));
-  },
-  // 定音：铅笔「唰」地划出最后一笔，盖章一样「咚」地落定，叮的一声亮起来
-  stamp(m, T) {
-    m.hiss(.06, T - .13, [[0, 1700], [T - .13, 5200]], 1.4, [[0, 0], [.08, .1], [T - .2, .22], [T - .13, 0]], t => lerp(-.8, .5, t / T));
-    drum(m, T, 1.2); m.knock(T, [[620, .5, .02], [980, .35, .014]], .9); bars(m, T + .01, [523.25, 783.99, 1046.5], .2, .5);
-    bars(m, T + .2, [1568, 2093], .16, .8); choir(m, T + .2, .7, [523.25, 659.25, 783.99], .42);
-  },
-};
-function victory(kind, lang) {
-  const m = new Mix(3.8), T = HIT; VICTORY[kind](m, T);
-  kids(m, T + .5, 10, SHOUT[lang].cheer, .38); // 欢呼
-  return m.room(.18, 1).done(.98);
+// 胜利：主角是真实的孩子欢呼录音（audio/ 里的文件，来源见 audio/CREDITS.md），这里只合成伴奏：
+// 玩具琴的一小段欢快旋律、跳跃的低音和拍手。录音加载不到时，单独响也成立。
+const bar = (m, t, f, a, len = .3, pan = 0) => m.knock(t, [[f, 1, len], [f * 2, .3, len * .5], [f * 4, .22, len * .18]], a, pan);
+function party() {
+  const m = new Mix(4.8), B = .2, N = { C: 523.25, D: 587.33, E: 659.25, F: 698.46, G: 783.99, A: 880, B: 987.77, c: 1046.5, d: 1174.66, e: 1318.5, g: 1567.98 }, r = noiseOf(31);
+  [['C', 0], ['E', 0], ['G', 0], ['c', 0], ['G', 2], ['A', 3], ['G', 4], ['E', 5], ['G', 6], ['c', 8], ['e', 8], ['d', 10], ['c', 11], ['A', 12], ['B', 13], ['d', 14], ['c', 16], ['e', 16], ['g', 16]].forEach(([n, b], i) => bar(m, b * B, N[n], .3, b === 16 ? .6 : .26, (i % 3 - 1) * .3));
+  [130.81, 196, 130.81, 196, 174.61, 220, 196, 246.94, 130.81].forEach((f, i) => { bar(m, i * 2 * B, f, .34, .13); if (i < 8) bar(m, (i * 2 + 1) * B, f * 2, .16, .08); });
+  for (let b = 2; b <= 18; b += 4) for (const o of [0, .011, .023]) m.add(b * B + o, .09, t => r() * .34 * Math.exp(-t / .016), o * 20 - .2); // 拍手
+  [2093, 2637, 3136, 4186].forEach((f, i) => bar(m, 16 * B + .1 + i * .07, f, .09, .5, i * .25 - .4));
+  return m.room(.12, .6).done(.8);
 }
 const SOUNDS = {
   // 造兵
@@ -102,19 +82,19 @@ const SOUNDS = {
   // 结果
   lose: { vol: .6, make() { const m = new Mix(1.9); [[0, 392, .25], [.3, 370, .25], [.6, 349.2, .25], [.9, 329.6, .8]].forEach(([s, f, d]) => m.voice(s, d, d > .5 ? [[0, f], [.3, f], [.8, f * .8]] : [[0, f]], [[0, 'u'], [d * .5, 'a'], [d, 'u']], [[0, 0], [.04, .6], [d * .7, .5], [d, 0]], { breath: .1 })); return m.room(.1, .5).done(.7); } }, // 哇哇哇哇~
   draw: { vol: .5, make() { const m = new Mix(.9); horn(m, 0, .2, 523.25, .5); horn(m, .25, .5, 523.25, .5); return m.room(.1, .4).done(.7); } },
-  win: { make: lang => victory('crash', lang) },
-  win2: { make: lang => victory('bloom', lang) },
-  win3: { make: lang => victory('stamp', lang) },
+  win: { vol: .5, cheer: 'a', make: party },
+  win2: { vol: .5, cheer: 'b', make: party },
+  win3: { vol: .15, cheer: 'c', make: party },
 };
 const render = (name, lang = 'zh') => SOUNDS[name].make(SHOUT[lang] ? lang : 'en');
 
 const Sound = {
-  ctx: null, muted: false, lang: 'zh', wave: {}, buf: {}, last: {}, count: {},
+  ctx: null, muted: false, lang: 'zh', wave: {}, buf: {}, last: {}, count: {}, tape: {}, live: [],
   // 浏览器要求先有点击才能出声
   wake() {
     const A = globalThis.AudioContext || globalThis.webkitAudioContext; if (!A) return;
     try {
-      if (!this.ctx) { this.ctx = new A(); const c = this.ctx, k = c.createDynamicsCompressor(); k.threshold.value = -12; k.ratio.value = 6; this.out = c.createGain(); this.fight = c.createGain(); this.fight.connect(k); k.connect(this.out); this.out.connect(c.destination); this.out.gain.value = this.muted ? 0 : 1; }
+      if (!this.ctx) { this.ctx = new A(); const c = this.ctx, k = c.createDynamicsCompressor(); k.threshold.value = -12; k.ratio.value = 6; this.out = c.createGain(); this.fight = c.createGain(); this.fight.connect(k); k.connect(this.out); this.out.connect(c.destination); this.out.gain.value = this.muted ? 0 : 1; for (const k in this.tape) this.load(k); }
       if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
     } catch {}
   },
@@ -122,17 +102,26 @@ const Sound = {
   key(n) { return SOUNDS[n].make.length ? n + '/' + this.lang : n; },
   // 趁空闲一个个算好，免得第一次播放时卡住
   prepare(names) { const l = [...names]; const go = () => { const n = l.shift(); if (!n) return; this.wave[this.key(n)] ||= render(n, this.lang); setTimeout(go, 15); }; setTimeout(go, 200); },
+  // 欢呼录音：先下载，有了声音设备再解码；失败就只响旋律
+  load(k) {
+    const t = this.tape[k] ||= {}; t.file ||= fetch(`audio/cheer-${k}.mp3`).then(r => { if (!r.ok) throw r.status; return r.arrayBuffer(); }).catch(() => null);
+    if (this.ctx && !t.job) t.job = t.file.then(b => b && new Promise((ok, no) => this.ctx.decodeAudioData(b.slice(0), ok, no))).then(b => { t.buf = b; }).catch(() => {});
+    return t.job;
+  },
   mute(on) { this.muted = on; if (this.ctx) this.out.gain.setTargetAtTime(on ? 0 : 1, this.ctx.currentTime, .015); },
   play(name) {
     const c = this.ctx, s = SOUNDS[name]; if (this.muted || !c || c.state !== 'running') return;
     const now = performance.now(); if (s.gap && now - (this.last[name] ?? -1e9) < s.gap) return; this.last[name] = now;
     const key = this.key(name); if (!this.buf[key]) { const w = this.wave[key] ||= render(name, this.lang), b = this.buf[key] = c.createBuffer(2, w[0].length, RATE); b.getChannelData(0).set(w[0]); b.getChannelData(1).set(w[1]); }
     const src = c.createBufferSource(), g = c.createGain(), big = name.startsWith('win'); src.buffer = this.buf[key]; g.gain.value = s.vol ?? 1; if (s.vary) src.playbackRate.value = 1 + (Math.random() * 2 - 1) * s.vary;
-    // 胜利时先把战场的声音压下去，再直接输出，不过压缩器，保住那一下的冲击力
+    // 胜利时先把战场的声音压下去，再放欢呼和旋律
     if (big) { const t = c.currentTime; this.fight.gain.cancelScheduledValues(t); this.fight.gain.setTargetAtTime(0, t, .03); }
-    src.connect(g); g.connect(big ? this.out : this.fight); src.start(); this.count[name] = (this.count[name] || 0) + 1;
+    src.connect(g); g.connect(big ? this.out : this.fight); src.start(); if (big) this.live.push([src, g]);
+    const tape = s.cheer && this.tape[s.cheer]?.buf; if (tape) { const v = c.createBufferSource(), h = c.createGain(); v.buffer = tape; h.gain.value = .9; v.connect(h); h.connect(this.out); v.start(); this.live.push([v, h]); this.count.cheer = (this.count.cheer || 0) + 1; }
+    this.count[name] = (this.count[name] || 0) + 1;
   },
-  fresh() { if (this.ctx) { this.fight.gain.cancelScheduledValues(0); this.fight.gain.setTargetAtTime(1, this.ctx.currentTime, .02); } },
+  // 新开一局：上一局的欢呼淡出，恢复战场声音
+  fresh() { if (this.ctx) { const t = this.ctx.currentTime; for (const [s, g] of this.live.splice(0)) { g.gain.setTargetAtTime(0, t, .08); try { s.stop(t + .5); } catch {} } this.fight.gain.cancelScheduledValues(0); this.fight.gain.setTargetAtTime(1, this.ctx.currentTime, .02); } },
 };
 return { SHOUT, SOUNDS, render, RATE, HIT, Sound };
 })();

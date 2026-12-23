@@ -43,7 +43,7 @@ function speak(code) {
   $('lang').value = code;
   hand = `"${font}","PingFang SC","Microsoft YaHei",cursive`; document.documentElement.style.setProperty('--hand', hand);
   if (!document.querySelector(`link[data-f="${code}"]`)) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.dataset.f = code; l.href = `https://fonts.googleapis.com/css2?family=${font.replaceAll(' ', '+')}&display=swap`; document.head.append(l); }
-  shown = ''; Sound.lang = code; Sound.prepare(['charge', 'win']); say(...said);
+  shown = ''; Sound.lang = code; Sound.prepare(['charge']); say(...said);
 }
 $('lang').append(...Object.entries(TEXT).map(([c, t]) => { const o = new Option(t.name, c); o.lang = c; return o; }));
 $('lang').onchange = () => { speak($('lang').value); try { localStorage.setItem('lang', lang); } catch {} };
@@ -163,17 +163,18 @@ function show(id) { for (const i of ['menu', 'stop', 'end']) $(i).hidden = i !==
 function start(l) { level = l; reset(); ais = [new AI(l, Math.random() * 2 ** 31 | 0)]; mode = 'play'; show(''); say('begin'); }
 function pause() { if (mode !== 'play') return; mode = 'pause'; clearTimeout(timer); cur = null; show('stop'); }
 function resume() { mode = 'play'; show(''); if (strokes.length) timer = setTimeout(judge, WAIT); }
-// 赢的那一刻：全场定格，跟着最重的那一声城堡炸开，欢呼过后再显示成绩
+// 赢的那一刻：城堡炸开，孩子们欢呼，小人蹦跳，彩纸撒两轮，庆祝够了再显示成绩
 function win() {
-  mode = 'won'; wipe(); say(''); wonAt = performance.now(); Sound.play('win'); const id = battle;
-  setTimeout(() => { if (mode !== 'won' || battle !== id) return; if (!calm) shake = 3; try { if (!Sound.muted) navigator.vibrate?.([35, 25, 70]); } catch {}
-    const x = W - edge * .5, y = H * .6; for (let i = 0; i < (calm ? 0 : 90); i++) { const a = Math.random() * 6.28, v = (.3 + Math.random()) * H * 2.2; bits.push({ x, y, vx: Math.cos(a) * v - H * .7, vy: Math.sin(a) * v * .8 - H * 1.1, a, s: 4 + Math.random() * size * .28, w: (Math.random() - .5) * 14, c: i % 3 ? 1 : 0 }); } }, HIT * 1000);
-  setTimeout(() => { if (mode === 'won' && battle === id) finish(); }, 2400);
+  mode = 'won'; wipe(); say('win'); wonAt = performance.now(); Sound.play('win'); const id = battle, on = f => () => { if (mode === 'won' && battle === id) f(); };
+  const toss = (x, y, n, push, up) => { if (!calm) for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = (.3 + Math.random()) * H * 2.2; bits.push({ t: performance.now(), x, y, vx: Math.cos(a) * v + push, vy: Math.sin(a) * v * .8 - H * up, a, s: 4 + Math.random() * size * .28, w: (Math.random() - .5) * 14, c: i % 3 ? 1 : 0 }); } };
+  setTimeout(on(() => { if (!calm) shake = 2; try { if (!Sound.muted) navigator.vibrate?.([35, 25, 70]); } catch {} toss(W - edge * .5, H * .6, 90, -H * .7, 1.1); }), HIT * 1000);
+  setTimeout(on(() => { toss(W * .3, H * .9, 45, 0, 1.6); toss(W * .65, H * .9, 45, 0, 1.6); }), 1600);
+  setTimeout(on(finish), 3000);
 }
 function burst(now) { // 纸屑和碎片，加上从击中点散开的一圈
-  const t = (now - wonAt) / 1000 - HIT; if (!wonAt || t < 0 || t > 3) return; const x = W - edge * .5, y = H * .6;
+  const t = (now - wonAt) / 1000 - HIT; if (!wonAt || t < 0) return; const x = W - edge * .5, y = H * .6;
   if (!calm && t < .5) { f.strokeStyle = colors[0]; for (const k of [1, .7, .45]) { f.globalAlpha = Math.max(0, 1 - t * 2); f.lineWidth = 5 * k; f.beginPath(); for (let i = 0; i <= 28; i++) { const a = i * Math.PI / 14, q = H * 2.4 * Math.sqrt(t) * k * (i % 2 ? 1 : .8); f.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } f.stroke(); } }
-  f.globalAlpha = Math.min(1, 3 - t); f.lineWidth = 2.6; for (const b of bits) { const X = b.x + b.vx * t * .8, Y = b.y + b.vy * t + H * 1.3 * t * t, a = b.a + b.w * t; if (Y > H + 20) continue; f.strokeStyle = colors[b.c]; f.beginPath(); f.moveTo(X - Math.cos(a) * b.s, Y - Math.sin(a) * b.s); f.lineTo(X + Math.cos(a) * b.s, Y + Math.sin(a) * b.s); f.stroke(); } f.globalAlpha = 1;
+  f.lineWidth = 2.6; for (const b of bits) { const t = (now - b.t) / 1000; if (t > 3) continue; f.globalAlpha = Math.min(1, 3 - t); const X = b.x + b.vx * t * .8, Y = b.y + b.vy * t + H * 1.3 * t * t, a = b.a + b.w * t; if (Y > H + 20) continue; f.strokeStyle = colors[b.c]; f.beginPath(); f.moveTo(X - Math.cos(a) * b.s, Y - Math.sin(a) * b.s); f.lineTo(X + Math.cos(a) * b.s, Y + Math.sin(a) * b.s); f.stroke(); } f.globalAlpha = 1;
 }
 function finish() {
   mode = 'end'; wipe(); const w = battle.winner, n = drawn.reduce((a, b) => a + b), [a, b] = battle.castle.map(Math.ceil);
@@ -200,7 +201,8 @@ for (const e of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) do
 function hush(on) { Sound.mute(on); $('snd').setAttribute('aria-pressed', String(!on)); }
 $('snd').onclick = () => { hush(!Sound.muted); try { localStorage.setItem('mute', Sound.muted ? '1' : ''); } catch {} Sound.play('r0'); };
 try { hush(localStorage.getItem('mute') === '1'); } catch {}
-Sound.prepare(Object.keys(SOUNDS).filter(n => !/win|charge/.test(n)));
+Sound.load('a');
+Sound.prepare(Object.keys(SOUNDS).filter(n => !/win.|charge/.test(n)));
 let saved = null; try { saved = localStorage.getItem('lang'); } catch {}
 speak(pick(navigator.languages, saved)); resize(); const ro = new ResizeObserver(resize); ro.observe(pad); ro.observe(field);
 demo(); requestAnimationFrame(frame);

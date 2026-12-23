@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <title>画小人打仗</title>
-<meta name="claude:search" content="画火柴人打仗的小游戏：在画板上画出小兵、剑兵、盾兵或弓兵，认出来就立刻变成士兵走上战场，自动和电脑对手交战，先推倒对方城堡的一方获胜。手指、触控笔、鼠标都能画。界面有中、英、法、西、德、葡、日、韩等语言。外观像蓝格练习本上的蓝笔和红笔涂鸦。也叫涂鸦对战、火柴人攻城。">
+<meta name="claude:search" content="画火柴人打仗的小游戏：在画板上画出小兵、剑兵、盾兵或弓兵，认出来就立刻变成士兵走上战场，自动和电脑、朋友或在线对手交战，先推倒对方城堡的一方获胜。手指、触控笔、鼠标都能画。界面有中、英、法、西、德、葡、日、韩等语言。外观像蓝格练习本上的蓝笔和红笔涂鸦。也叫涂鸦对战、火柴人攻城。">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fdfefe,#141b33);--grid:light-dark(#d3e4f5,#243056);--ink:light-dark(#1b2f86,#dfe8ff);--red:light-dark(#d0271f,#ff8078);--on:light-dark(#fff,#141b33)}
@@ -32,10 +32,12 @@ button.go{background:var(--ink);color:var(--on)}button:focus-visible{outline:3px
 <style>#say{grid-area:say;font-size:20px;text-align:center;align-self:center;white-space:nowrap;overflow:hidden}#say.no{color:var(--red)}</style>
 <div id="say" aria-live="polite"></div>
 <style>#board{grid-area:board;position:relative;border:3px solid var(--ink);border-radius:18px 14px 20px 12px;background:var(--bg);overflow:hidden}#pad{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair;-webkit-touch-callout:none}
-.over{position:absolute;inset:0;overflow:auto;background:var(--bg);padding:14px 18px;display:flex;flex-direction:column;text-align:center}.over>div{margin:auto}.over h1{font-size:34px;margin-bottom:12px}#lv+p{margin:12px 0 0}.over h2{font-size:40px}.over p{margin:8px 0 14px}.b{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}@media(max-width:600px){.over{padding:10px 12px}.over h1{font-size:28px;margin-bottom:8px}.over h2{font-size:32px}.over p{font-size:15px;line-height:1.35}.b{gap:8px}.b button{padding:0 13px}}</style>
+.over{position:absolute;inset:0;overflow:auto;background:var(--bg);padding:14px 18px;display:flex;flex-direction:column;text-align:center}.over>div{margin:auto}.over h1{font-size:34px;margin-bottom:12px}#vs{margin-top:8px}#menu p{margin:12px 0 0}.over h2{font-size:40px}.over p{margin:8px 0 14px}.b{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}@media(max-width:600px){.over{padding:10px 12px}.over h1{font-size:28px;margin-bottom:8px}.over h2{font-size:32px}.over p{font-size:15px;line-height:1.35}.b{gap:8px}.b button{padding:0 13px}}</style>
 <div id="board"><canvas id="pad" data-a="pad" aria-label="画板"></canvas>
-<div class="over" id="menu"><div><h1 data-t="title">画小人打仗</h1><div class="b" id="lv"><button data-l="0">简单</button><button class="go" data-l="1">普通</button><button data-l="2">困难</button></div><p data-t="intro">照着范例画，认出来就上战场。先画 30 秒攒兵，再边打边画，推倒对方城堡就赢。</p></div></div>
-<div class="over" id="stop" hidden><div><h2 data-t="paused">已暂停</h2><p></p><div class="b"><button class="go" id="goon" data-t="resume">继续</button><button id="exit" data-t="quit">退出这局</button></div></div></div>
+<div class="over" id="menu"><div><h1 data-t="title">画小人打仗</h1><div class="b" id="lv"><button data-l="0">简单</button><button class="go" data-l="1">普通</button><button data-l="2">困难</button></div><div class="b" id="vs" hidden><button id="friend" data-t="friend">约朋友对战</button><button id="online" data-t="online">在线对战</button></div><p data-t="intro">照着范例画，认出来就上战场。先画 30 秒攒兵，再边打边画，推倒对方城堡就赢。</p></div></div>
+<div class="over" id="stop" hidden><div><h2 id="st" data-t="paused">已暂停</h2><p></p><div class="b"><button class="go" id="goon" data-t="resume">继续</button><button id="exit" data-t="quit">退出这局</button></div></div></div>
+<style>#net h2{font-size:28px}#net p{margin:8px 0 12px;font-size:15px}#url{display:block;width:100%;max-width:420px;margin:0 auto 10px;font:15px system-ui,sans-serif;text-align:center;padding:8px;border:2px dashed var(--ink);border-radius:10px;background:var(--bg);color:var(--ink);-webkit-user-select:text;user-select:text}</style>
+<div class="over" id="net" hidden><div><h2 id="nt"></h2><p id="np"></p><input id="url" readonly aria-label="link"><div class="b"><button class="go" id="njoin" data-t="join">开始</button><button class="go" id="nshare" data-t="share">发送链接</button><button id="ncopy" data-t="copy">复制链接</button><button id="ncancel" data-t="cancel">取消</button></div></div></div>
 <div class="over" id="end" hidden><div><h2 id="et"></h2><p id="ep"></p><div class="b"><button class="go" id="again" data-t="again">再来一局</button><button id="home" data-t="menu">换难度</button></div></div></div>
 </div></main>
-<script src="model.js"></script><script src="recognize.js"></script><script src="sim.js"></script><script src="i18n.js"></script><script src="sound.js"></script><script src="game.js"></script></body></html>
+<script src="model.js"></script><script src="recognize.js"></script><script src="sim.js"></script><script src="i18n.js"></script><script src="sound.js"></script><script src="duel.js"></script><script src="game.js"></script><script src="online.js"></script></body></html>

@@ -1,0 +1,19 @@
+name = "stickman"
+main = "src/worker.js"
+compatibility_date = "2026-10-01"
+
+# 允许哪些网站连接，用逗号分隔（本机调试总是允许）
+[vars]
+ORIGINS = "https://songsjun.github.io"
+
+[[durable_objects.bindings]]
+name = "ROOM"
+class_name = "Room"
+
+[[durable_objects.bindings]]
+name = "LOBBY"
+class_name = "Lobby"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room", "Lobby"]

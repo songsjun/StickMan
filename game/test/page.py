@@ -23,7 +23,7 @@ with sync_playwright() as p:
     f=lambda q:(bb['x']+20+(q[0]-x0)*k,bb['y']+12+(q[1]-y0)*k)
     for st in s:
       g.mouse.move(*f(st[0]));g.mouse.down();[g.mouse.move(*f(q)) for q in st[1:]];g.mouse.up()
-    g.wait_for_timeout(560)
+    g.wait_for_function('!strokes.length',timeout=4000);g.wait_for_timeout(30)
   pick={t:[x['s'] for x in D if x['l']==t] for t in range(5)}
   for t in pick:pick[t]=[s for s,r in zip(pick[t],g.evaluate('d=>d.map(s=>recognize(s).type)',pick[t])) if r==t]
   g.click('[data-l="1"]');mine='battle.units.filter(u=>u.side==0).length'
@@ -64,6 +64,16 @@ with sync_playwright() as p:
   ok('F2 手动切换立即生效，刷新后仍记住',a=='Guerra de monigotes' and q.inner_text('#menu h1')==a and q.title()==a,a)
   q.click('[data-l="0"]');draw(q,pick[1][2]);n=q.evaluate('battle.units.length');q.click('#clock');q.select_option('#lang','fr');q.click('#goon');q.wait_for_timeout(150)
   ok('F3 对战中切换，战局不丢',q.evaluate('battle.units.length')>=n and n>=1 and 'Épée' in q.inner_text('#say') and 'Dessine' in q.inner_text('#clock'),q.inner_text('#say'))
+  # 停笔判定：鼠标画到一半停下来，不能被清掉
+  q=page(viewport=dict(width=1200,height=760));q.click('[data-l="0"]');s=pick[1][2];bb=q.locator('#pad').bounding_box()
+  def part(ks):
+    for st in ks:
+      f=lambda z:(bb['x']+300+z[0]*150,bb['y']+80+z[1]*150)
+      q.mouse.move(*f(st[0]));q.mouse.down();[q.mouse.move(*f(z)) for z in st[1:]];q.mouse.up()
+  part(s[:1]);q.wait_for_timeout(1300);k1=q.evaluate('strokes.length');part(s[1:2]);q.wait_for_timeout(800);k2=q.evaluate('strokes.length');part(s[2:]);q.wait_for_function('!strokes.length')
+  ok('A3 鼠标画一半停 1.3 秒、0.8 秒都不会清掉，画完认出剑兵',k1==1 and k2==2 and q.evaluate('drawn')==[0,1,0,0],(k1,k2,q.evaluate('drawn')))
+  t=q.evaluate('''async s=>{const o=document.getElementById('pad'),r=o.getBoundingClientRect(),ev=(n,p)=>o.dispatchEvent(new PointerEvent(n,{pointerId:9,pointerType:'touch',clientX:r.left+300+p[0]*150,clientY:r.top+80+p[1]*150,bubbles:true,cancelable:true}));for(const k of s){ev('pointerdown',k[0]);k.forEach(p=>ev('pointermove',p));ev('pointerup',k[k.length-1])}const t=performance.now();while(strokes.length)await new Promise(r=>setTimeout(r,10));return performance.now()-t}''',pick[0][2])
+  ok('A3 手指停笔约 0.5 秒就出兵',450<t<750 and q.evaluate('drawn')==[1,1,0,0],round(t))
   # 声音
   q=b.new_page();e2=[];q.on('pageerror',lambda e:e2.append(str(e)));q.goto(URL+'sounds.html');[x.click() for x in q.query_selector_all('button')];q.wait_for_timeout(1500);ok('试听页每个按钮都能响',len(q.evaluate('Object.keys(Sound.count)'))==17 and not e2,(q.evaluate('Object.keys(Sound.count).length'),e2))
   q=page(viewport=dict(width=390,height=700));q.click('[data-l="1"]');q.wait_for_timeout(1200);draw(q,pick[1][2])

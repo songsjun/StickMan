@@ -1,12 +1,15 @@
 // 画面与操作。战斗规则在 sim.js，识别在 recognize.js。
-const $ = i => document.getElementById(i), WAIT = 500; // 停笔 0.5 秒算画完
+const $ = i => document.getElementById(i);
+// 停笔多久算画完（毫秒）：[认得出就出兵, 还认不出就算失败]。鼠标两笔之间停得久，多等一会儿
+const WAIT = { mouse: [900, 1900], other: [500, 1200] };
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const pad = $('pad'), g = pad.getContext('2d'), field = $('field'), f = field.getContext('2d');
 let battle, ais = [], mode = 'menu', level = 1, looks = new Map(), ghosts = [], fx = [], seen = 0, drawn = [0, 0, 0, 0], last = 0, owed = 0, shake = 0;
 let wonAt = 0, bits = [], shown = '', W = 0, H = 0, size = 40, edge = 40, fort = 60, paper = '', colors = ['', ''];
 
 // ---------- 画板 ----------
-let strokes = [], cur = null, timer = 0;
+let strokes = [], cur = null, timer = 0, wait = WAIT.other;
+const rest = () => { clearTimeout(timer); timer = setTimeout(judge, wait[0]); };
 function fit(c, x) { const d = Math.min(3, devicePixelRatio || 1); c.width = c.clientWidth * d; c.height = c.clientHeight * d; x.setTransform(d, 0, 0, d, 0, 0); }
 function trace(x, s) { x.beginPath(); x.moveTo(s[0][0], s[0][1]); if (s.length < 2) x.lineTo(s[0][0] + .1, s[0][1]); for (const p of s) x.lineTo(p[0], p[1]); x.stroke(); }
 function redraw() { g.clearRect(0, 0, pad.clientWidth, pad.clientHeight); g.strokeStyle = colors[0]; g.lineWidth = 5; g.lineCap = g.lineJoin = 'round'; for (const s of strokes) trace(g, s); }
@@ -14,16 +17,17 @@ const at = e => { const r = pad.getBoundingClientRect(); return [e.clientX - r.l
 pad.onpointerdown = e => {
   if (mode !== 'play' || cur || e.button > 0) return; e.preventDefault(); clearTimeout(timer);
   try { pad.setPointerCapture(e.pointerId); } catch {}
-  cur = [at(e)]; cur.id = e.pointerId; strokes.push(cur); redraw();
+  wait = WAIT[e.pointerType] || WAIT.other; cur = [at(e)]; cur.id = e.pointerId; strokes.push(cur); redraw();
 };
 pad.onpointermove = e => { if (!cur || e.pointerId !== cur.id) return; const ev = e.getCoalescedEvents?.() || []; for (const q of ev.length ? ev : [e]) cur.push(at(q)); redraw(); };
-pad.onpointerup = pad.onpointercancel = e => { if (!cur || e.pointerId !== cur.id) return; cur = null; clearTimeout(timer); timer = setTimeout(judge, WAIT); };
+pad.onpointerup = pad.onpointercancel = e => { if (!cur || e.pointerId !== cur.id) return; cur = null; rest(); };
 for (const t of ['touchstart', 'touchmove']) pad.addEventListener(t, e => e.preventDefault(), { passive: false });
 function wipe() { clearTimeout(timer); strokes = []; cur = null; redraw(); }
-function judge() {
+function judge(last) {
   if (mode !== 'play' || !strokes.length) return;
-  const s = strokes; strokes = []; redraw();
-  const r = recognize(s);
+  const s = strokes, r = recognize(s);
+  if (r.type > 3 && last !== true) { timer = setTimeout(judge, wait[1] - wait[0], true); return; } // 多半还没画完，再等等
+  strokes = []; redraw();
   if (r.type > 3) { Sound.play('miss'); return say('miss', {}, true); }
   Sound.play('r' + r.type);
   enlist(battle.spawn(0, r.type), s); drawn[r.type]++;
@@ -162,7 +166,7 @@ const flip = s => s.map(k => k.map(([x, y]) => [-x, y]));
 function show(id) { for (const i of ['menu', 'stop', 'end']) $(i).hidden = i !== id; }
 function start(l) { level = l; reset(); ais = [new AI(l, Math.random() * 2 ** 31 | 0)]; mode = 'play'; show(''); say('begin'); }
 function pause() { if (mode !== 'play') return; mode = 'pause'; clearTimeout(timer); cur = null; show('stop'); }
-function resume() { mode = 'play'; show(''); if (strokes.length) timer = setTimeout(judge, WAIT); }
+function resume() { mode = 'play'; show(''); if (strokes.length) rest(); }
 // 赢的那一刻：城堡炸开，孩子们欢呼，小人蹦跳，彩纸撒两轮，庆祝够了再显示成绩
 function win() {
   mode = 'won'; wipe(); say('win'); wonAt = performance.now(); Sound.play('win'); const id = battle, on = f => () => { if (mode === 'won' && battle === id) f(); };
